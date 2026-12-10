@@ -372,11 +372,18 @@ def test_active_squash_and_rotate(tmp: Path):
     # Tip sprzed dzisiaj, żeby pin dnia miał sens.
     src = tmp / "redate"
     git(["clone", "-q", bare.as_uri(), str(src)], tmp)
+    git(["config", "user.email", "t@t.local"], src)
+    git(["config", "user.name", "t"], src)
     env = os.environ.copy()
     env["GIT_COMMITTER_DATE"] = "2026-12-09T18:00:00Z"
     env["GIT_AUTHOR_DATE"] = "2026-12-09T18:00:00Z"
-    subprocess.run(["git", "commit", "--amend", "--no-edit", "--date", "2026-12-09T18:00:00Z"],
-                   cwd=src, env=env, check=True, capture_output=True)
+    amended = subprocess.run(
+        ["git", "commit", "--amend", "--no-edit", "--date", "2026-12-09T18:00:00Z"],
+        cwd=src, env=env, capture_output=True, text=True,
+    )
+    if amended.returncode != 0:
+        fail(f"amend daty nie wszedł: {amended.stderr}")
+        return
     git(["push", "--force", "origin", "HEAD:master"], src)
     old = tip(bare)
     work = tmp / "w"
