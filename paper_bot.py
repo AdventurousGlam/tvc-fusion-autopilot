@@ -2306,6 +2306,10 @@ def _iso_to_ms(iso: str) -> int:
 
 def _snapshot_equity(conn, open_rows):
     """Zapisz current equity state do equity_snapshots table."""
+    # Jedno zapytanie o ceny wszystkich otwartych tickerów. Pętla niżej
+    # wołała Binance osobno na pozycję (timeout 10 s) — przy wolnym API
+    # refresh rósł z ~15 s do ~7 min.
+    _prefetch_prices([r["ticker"] for r in open_rows])
     now_iso = datetime.now(timezone.utc).isoformat()
     realized = conn.execute(
         "SELECT COALESCE(SUM(pnl_usd), 0) FROM positions WHERE status='closed' AND COALESCE(excluded,0)=0"
@@ -3564,6 +3568,7 @@ def cmd_loop(args):
 
 
 BINANCE_SYMBOL_MAP = {'BTC': 'BTCUSDT', 'ETH': 'ETHUSDT', 'SOL': 'SOLUSDT', 'XRP': 'XRPUSDT', 'SUI': 'SUIUSDT'}
+_PRICE_CACHE: dict[str, float] = {}
 
 
 def _binance_symbol(ticker: str) -> str:
@@ -3571,20 +3576,61 @@ def _binance_symbol(ticker: str) -> str:
     return BINANCE_SYMBOL_MAP.get(t, f"{t}USDT")
 
 
-def _fetch_current_price(ticker):
-    """Fetch current price for ticker from Binance."""
-    import urllib.request as ur
+def _binance_ssl():
     import ssl
     try:
         import certifi
-        ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+        return ssl.create_default_context(cafile=certifi.where())
     except ImportError:
-        ssl_ctx = ssl.create_default_context()
+        return ssl.create_default_context()
+
+
+def _prefetch_prices(tickers) -> None:
+    """Jedno zapytanie ticker/price dla wszystkich symboli. Błąd = cisza, pojedyncze fetch zostaje."""
+    import urllib.parse
+    import urllib.request as ur
+    syms = []
+    seen = set()
+    for t in tickers:
+        sym = _binance_symbol(t)
+        if sym in _PRICE_CACHE or sym in seen:
+            continue
+        seen.add(sym)
+        syms.append(sym)
+    if not syms:
+        return
+    try:
+        for i in range(0, len(syms), 80):
+            chunk = syms[i:i + 80]
+            q = urllib.parse.quote(json.dumps(chunk, separators=(",", ":")))
+            url = f"https://data-api.binance.vision/api/v3/ticker/price?symbols={q}"
+            req = ur.Request(url, headers={"User-Agent": "Mozilla/5.0 tvc-fusion-bot/0.2"})
+            with ur.urlopen(req, timeout=8, context=_binance_ssl()) as resp:
+                data = json.loads(resp.read())
+            if isinstance(data, dict):
+                data = [data]
+            for row in data:
+                sym = row.get("symbol")
+                if sym and row.get("price") not in (None, ""):
+                    _PRICE_CACHE[sym] = float(row["price"])
+    except Exception as e:
+        print(f"[price] batch nie wszedł ({type(e).__name__}) — ceny pojedynczo")
+
+
+def _fetch_current_price(ticker):
+    """Fetch current price for ticker from Binance."""
+    import urllib.request as ur
     sym = _binance_symbol(ticker)
+    cached = _PRICE_CACHE.get(sym)
+    if cached:
+        return cached
     url = f"https://data-api.binance.vision/api/v3/ticker/price?symbol={sym}"
     req = ur.Request(url, headers={"User-Agent": "Mozilla/5.0 tvc-fusion-bot/0.2"})
-    with ur.urlopen(req, timeout=10, context=ssl_ctx) as resp:
-        return float(json.loads(resp.read()).get('price', 0))
+    with ur.urlopen(req, timeout=8, context=_binance_ssl()) as resp:
+        price = float(json.loads(resp.read()).get("price", 0))
+    if price:
+        _PRICE_CACHE[sym] = price
+    return price
 
 
 def _fetch_klines_binance(ticker: str, since_iso: str, interval: str = "5m", limit: int = 1000):

@@ -14,25 +14,73 @@ name: TVC Fusion Auto-Pilot
 # Powrót do poprzedniej wersji: ROLLBACK.md (workflow tvc-state-syncback.yml).
 
 on:
-  # Wewnętrzny cron GitHuba usunięty — niewiarygodny przy interwałach <15 min
-  # (potrafił nie odpalić się godzinami). Cykliczność co 5 min zapewnia teraz
-  # zewnętrzny, niezawodny trigger z cron-job.org wołający workflow_dispatch.
-  workflow_dispatch: {}   # pozwala odpalić ręcznie z zakładki Actions LUB z zewnętrznego crona
+  # Wewnętrzny cron GitHuba usunięty — niewiarygodny przy interwałach <15 min.
+  # cron-job.org zostaje co 5 minut (nie da się go zmienić z repo). Pełny cykl
+  # idzie tylko w slocie 10 min: minuta UTC % 10 < 5. Reszta dispatchy kończy się
+  # czystym sukcesem w jobie `gate` i NIE wchodzi do kolejki concurrency — inaczej
+  # GitHub skasowałby oczekujący pełny cykl (zostaje tylko jeden pending).
+  # Nie przestawiać crona na co 10 min w minutach :05/:15/… — ominie każdy slot.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Pełny cykl nawet poza slotem 10 min (tylko ręcznie)'
+        type: boolean
+        default: false
 
-concurrency:
-  group: tvc-fusion
-  cancel-in-progress: false   # nigdy nie odpalaj dwóch cykli naraz (chroni SQLite przed race condition)
+# concurrency jest przy jobie `run`, nie tutaj. Grupa na poziomie workflow
+# obejmowałaby też czysty skip i kasowała oczekujący pełny cykl.
 
 permissions:
   contents: write   # pozwala workflow'owi commitować i pushować z powrotem do repo
   actions: read     # odczyt historii przebiegów — wyciszanie powtarzanego alarmu infra
 
 jobs:
+  gate:
+    # Samo „czy to slot 10 min?”. Bez kolejki tvc-fusion, więc skip nie kasuje
+    # pełnego cyklu, który już czeka. Sukces tego joba nie jest awarią.
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.slot.outputs.run }}
+    steps:
+      - name: Checkout (tylko cadence.py)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Slot 10 minut
+        id: slot
+        env:
+          FORCE: ${{ inputs.force == true && 'true' || 'false' }}
+        run: python3 cadence.py slot
+
+      - name: Alert gdy bramka slotu padnie
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Brak sekretów Telegram — pomijam alert."; exit 0
+          fi
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "parse_mode=HTML" \
+            --data-urlencode "text=⚠️ <b>TVC Autopilot — padła bramka slotu 10 min</b>%0ARun #${{ github.run_number }} · $(date -u +%H:%M) UTC%0ALog: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            >/dev/null || true
+
   run:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    # Jedna kolejka dla każdego zapisu współdzielonego stanu. Syncback używa
+    # tej samej grupy. Archiwum i audyt tylko czytają gist i mają własne grupy.
+    concurrency:
+      group: tvc-fusion
+      cancel-in-progress: false
     # Przypięte zamiast ubuntu-latest — GitHub przenosi ubuntu-latest na Ubuntu 26
     # od 19.10.2026. Przypięcie daje czas na kontrolowaną migrację.
     runs-on: ubuntu-24.04
     env:
+      FORCE: ${{ inputs.force == true && 'true' || 'false' }}
       HOME: /home/runner/home-clone
       GITHUB_TOKEN: ${{ secrets.GIST_PAT }}
       TVC_GIST_ID: ${{ secrets.TVC_GIST_ID }}
@@ -65,22 +113,43 @@ jobs:
           # w kroku commitującym, a przebieg jest wyraźnie krótszy.
           fetch-depth: 20
 
+      - name: Odstęp 9,5 min od startu poprzedniego cyklu
+        id: cadence
+        run: python3 cadence.py gap --health autopilot_health.json
+
+      - name: Zegar startu cyklu (okna patrzą na niego, nie na koniec kroku)
+        if: steps.cadence.outputs.run == 'true'
+        run: python3 cadence.py stamp
+
       - name: Link checkout do $HOME/Claude/TVCFusion (skrypty używają Path.home())
+        if: steps.cadence.outputs.run == 'true'
         run: |
           mkdir -p /home/runner/home-clone/Claude
           ln -s "$GITHUB_WORKSPACE" /home/runner/home-clone/Claude/TVCFusion
 
       - name: Setup Python
+        if: success() && steps.cadence.outputs.run == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
+      # Koła pip leżą w HOME (nadpisane wyżej). Oszczędza ~15 s na cyklu;
+      # pierwsze pobranie i tak idzie z sieci.
+      - name: Cache pip
+        if: success() && steps.cadence.outputs.run == 'true'
+        uses: actions/cache@v6
+        with:
+          path: /home/runner/home-clone/.cache/pip
+          key: pip-py311-certifi-ccxt-yfinance-pandas-v1
+
       - name: Install optional deps
+        if: success() && steps.cadence.outputs.run == 'true'
         run: pip install --retries 3 --timeout 30 certifi ccxt yfinance pandas
 
       # Krok 2: stan z prywatnego gista. Brak sekretu / brak sieci / rozjazd sum =
       # błąd tego kroku, wszystkie następne kroki (poza alertem) są pomijane.
       - name: Pobierz stan z prywatnego gista
+        if: success() && steps.cadence.outputs.run == 'true'
         id: state
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
@@ -88,6 +157,7 @@ jobs:
           python3 tvc_state.py pull --state-dir /home/runner/tvc_state
 
       - name: Cicha weryfikacja Telegram (getMe+getChat, bez wysyłania wiadomości)
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh telegram_test python3 paper_bot.py telegram-test || true
 
@@ -95,6 +165,7 @@ jobs:
       # obudzonego Maca). Generuje raz dziennie po 05:00 UTC; poza tym oknem jest no-op.
       # Nigdy nie wywraca cyklu (exit 0). Wynik trafia do fusion_latest.json przez auto_fusion.
       - name: Crypto Picks (raz dziennie, MEXC screener + Telegram)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: picks
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
@@ -105,6 +176,7 @@ jobs:
       # odtwarza historię z commitów crypto_picks.json (41 dni wstecz).
       # Jak picks — awaria nie jest awarią cyklu, to warstwa obserwacyjna.
       - name: Picks tracker (skuteczność picków)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: picks_tracker
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
@@ -116,6 +188,7 @@ jobs:
       # zacznie go generować, a strona wypełni się bez niczyjego udziału.
       # Jak picks — awaria nie przerywa cyklu, to warstwa publikacyjna.
       - name: Eksport wyników (results.json, publikacja od 12.11)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: export_results
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
@@ -126,6 +199,7 @@ jobs:
       # radar_cache.json (serie cen/OI, fills) żyje w actions/cache, nie w repo — za duży
       # na commit co 5 min. Wyniki (pump_radar.json, alerty z track recordem) są commitowane.
       - name: Pump Radar cache (restore)
+        if: success() && steps.cadence.outputs.run == 'true'
         uses: actions/cache@v6
         with:
           path: /home/runner/home-clone/Claude/TVCFusion/radar_cache.json
@@ -134,16 +208,19 @@ jobs:
             radar-cache-
 
       - name: Pump Radar (skan rynku + track record + Telegram przy HIGH)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: radar
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh pump_radar python3 pump_radar.py --telegram
 
       - name: Correlation Matrix (daily, Binance + Yahoo Finance)
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh correlation python3 correlation_matrix.py || true
 
       - name: Polymarket Predictions (snapshot + outcome check)
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh polymarket python3 polymarket_predictions.py || true
 
@@ -151,18 +228,21 @@ jobs:
       # zabijać całego cyklu razem z commitem. Status każdego trafia do kroku
       # "Bilans cyklu", który decyduje o alercie i zapisuje autopilot_health.json.
       - name: Run auto_fusion (fresh algorytmiczne sygnały)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: fusion
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh auto_fusion python3 auto_fusion.py
 
       - name: Otwórz nowe pozycje z fresh sygnałów (long i short)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: open
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: bash ci_quiet.sh paper_open python3 paper_bot.py open
 
       - name: Refresh paper positions + upload do Gist
+        if: success() && steps.cadence.outputs.run == 'true'
         id: refresh
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
@@ -176,23 +256,34 @@ jobs:
       # i czy cena wyjścia w ogóle istniała. Tryb offline jest darmowy (bez sieci),
       # więc leci w KAŻDYM cyklu. Tryb --online robi setki zapytań do Binance,
       # więc raz dziennie — inaczej wpadamy w ten sam rate limit co przy heatmapie.
+      # Decyzja jest z GODZINY STARTU cyklu (TVC_CYCLE_*), nie z chwili tego kroku:
+      # przy kadencji 10 min krok bywa kilka–kilkanaście minut po slocie. Limit minuty
+      # 20 łapie też start opóźniony przez kolejkę. Znacznik w autopilot_health.json
+      # pilnuje, żeby online poleciał raz. Offline zostaje w każdym pełnym cyklu.
       # continue-on-error: wykrycie ma krzyczeć, a nie zabijać zbierania danych.
       - name: Strażnik — brak przecieku przyszłości
+        if: success() && steps.cadence.outputs.run == 'true'
         id: nopeek
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
-          HOUR=$(date -u +%H); MIN=$(date -u +%M)
-          if [ "$HOUR" = "04" ] && [ "$MIN" -lt "15" ]; then
+          set +e
+          python3 cadence.py window --name nopeek --hour 4 --minute-limit 20 --health autopilot_health.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
             # v4.3.2 (14.10.2026): --days 7 zamiast całej historii.
             # Bez tego przebieg rósł do ~7 min (zapytanie o świece na każdą ze
             # 101 pozycji) i nakładał się na następny cykl crona, co 14.10
             # wywaliło pusha i dało alarm infrastruktury o 04:11 i 04:20 UTC.
             # Pełne skanowanie historii robimy ręcznie: --online --days 0.
-            echo "=== test online, okno 7 dni (raz dziennie) ==="
+            echo "=== test online, okno 7 dni (raz dziennie, start ${TVC_CYCLE_HOUR}:${TVC_CYCLE_MIN} UTC) ==="
             bash ci_quiet.sh nopeek_online timeout 150 python3 test_no_peeking.py --online --days 7
-          else
+            python3 cadence.py window-mark --name nopeek --health autopilot_health.json
+          elif [ "$rc" -eq 2 ]; then
             bash ci_quiet.sh nopeek python3 test_no_peeking.py
+          else
+            exit "$rc"
           fi
 
       - name: Alarm gdy strażnik wykrył przeciek
@@ -207,6 +298,7 @@ jobs:
             > /dev/null || true
 
       - name: Content Engine (generuj posty z danych bota)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: cengine
         continue-on-error: true
         working-directory: /home/runner/home-clone/Claude/TVCFusion
@@ -227,40 +319,54 @@ jobs:
             > /dev/null || true
 
       # v1.0 — Weekly Recap: niedzielna kompilacja (X thread + LinkedIn newsletter + YT script).
-      # Odpala się raz w tygodniu w niedzielę 18:00-18:14 UTC (20:00-20:14 CEST).
+      # Start cyklu w niedzielę 18:00–18:19 UTC (limit 20, było MIN < 15 przy cronie co 5).
+      # Drugi slot w tym oknie (:00 i :10) jest no-op — znacznik windows_done.
       - name: Weekly Recap (niedzielna kompilacja, ~20:00 CEST)
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
-          DOW=$(date -u +%u)
-          HOUR=$(date -u +%H)
-          MIN=$(date -u +%M)
-          if [ "$DOW" = "7" ] && [ "$HOUR" = "18" ] && [ "$MIN" -lt "15" ]; then
-            echo "=== Weekly Recap (Sunday 18:00-18:14 UTC) ==="
+          set +e
+          python3 cadence.py window --name weekly --hour 18 --minute-limit 20 --dow 7 --health autopilot_health.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "=== Weekly Recap (start ${TVC_CYCLE_DOW} ${TVC_CYCLE_HOUR}:${TVC_CYCLE_MIN} UTC) ==="
             bash ci_quiet.sh weekly_recap python3 weekly_recap.py
+            python3 cadence.py window-mark --name weekly --health autopilot_health.json
+          elif [ "$rc" -eq 2 ]; then
+            echo "Not Sunday recap window (${TVC_CYCLE_DOW:-?} ${TVC_CYCLE_HOUR:-?}:${TVC_CYCLE_MIN:-?} UTC) — skip."
           else
-            echo "Not Sunday recap window ($DOW $HOUR:$MIN UTC) — skip."
+            exit "$rc"
           fi
 
       # v0.9.3 — EOD check przeniesiony z Cowork scheduled task (wymagał Maca)
-      # do GitHub Actions. Odpala się raz dziennie w oknie 20:00-20:14 UTC
-      # (= 22:00-22:14 CEST). Poza tym oknem krok jest no-opem.
+      # do GitHub Actions. Start cyklu 20:00–20:19 UTC (22:00–22:19 CEST).
+      # Poza tym oknem krok jest no-opem. Drugi slot w oknie nie powtarza EOD.
       # Zamyka pozycje na SL/TP, drukuje EOD summary + wysyła Telegram alert.
       - name: Paper Bot EOD check (raz dziennie ~22:00 CEST)
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
-          HOUR=$(date -u +%H)
-          MIN=$(date -u +%M)
-          if [ "$HOUR" = "20" ] && [ "$MIN" -lt "15" ]; then
-            echo "=== EOD window (20:00-20:14 UTC / 22:00-22:14 CEST) ==="
+          set +e
+          python3 cadence.py window --name eod --hour 20 --minute-limit 20 --health autopilot_health.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "=== EOD window (start ${TVC_CYCLE_HOUR}:${TVC_CYCLE_MIN} UTC) ==="
             bash ci_quiet.sh paper_eod python3 paper_bot.py eod
+            python3 cadence.py window-mark --name eod --health autopilot_health.json
+          elif [ "$rc" -eq 2 ]; then
+            echo "Poza oknem EOD (${TVC_CYCLE_HOUR:-?}:${TVC_CYCLE_MIN:-?} UTC) — pomijam."
           else
-            echo "Poza oknem EOD ($HOUR:$MIN UTC) — pomijam."
+            exit "$rc"
           fi
 
       # Zlicza, które kroki padły, i utrzymuje licznik AWARII Z RZĘDU w
       # autopilot_health.json (plik jest commitowany, więc stan przeżywa między
-      # przebiegami). Pojedyncza wpadka = cisza, bo następny cykl za 5 min ją nadrobi.
+      # przebiegami). Pojedyncza wpadka = cisza, bo następny pełny cykl jest za 10 min.
+      # cycle_started_at jest czasem STARTU (próg 9,5 min). windows_done zostaje.
       - name: Bilans cyklu (autopilot_health.json)
+        if: success() && steps.cadence.outputs.run == 'true'
         id: health
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         env:
@@ -302,12 +408,15 @@ jobs:
               "failed_soft": soft,
               "consecutive_failures": streak,
           })
+          started = os.environ.get("TVC_CYCLE_STARTED", "")
+          if started:
+              h["cycle_started_at"] = started
           if not bad:
               h["last_ok"] = now
           p.write_text(json.dumps(h, indent=2))
 
-          # Alert dopiero przy 3 awariach z rzędu (~15 min bez świeżych danych).
-          alert = bool(bad) and streak >= 3
+          # Dwa pełne cykle co 10 min ≈ 20 min bez świeżych danych (wcześniej 3×5 min).
+          alert = bool(bad) and streak >= 2
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"alert={'true' if alert else 'false'}\n")
               f.write(f"streak={streak}\n")
@@ -322,10 +431,12 @@ jobs:
 
       # Krok 2: zapis stanu do PRYWATNEGO gista zamiast commita do repo. Bez --force.
       # Kolejność ma znaczenie: stan idzie do gista PRZED publikacją do repo; jeśli zapis
-      # stanu padnie, do repo nic nie wychodzi (krok publikacji ma domyślne if: success()).
-      # Nakładanie się przebiegów wyklucza `concurrency: tvc-fusion`; dodatkowo push
-      # sprawdza, czy gist nie ruszył się od pobrania (inny pisarz) i wtedy nie nadpisuje.
+      # stanu padnie, do repo nic nie wychodzi.
+      # Kolejka joba `run` (tvc-fusion, wspólna z syncback) wyklucza dwóch pisarzy.
+      # Push nie traktuje słowa "rejected" jako wyścigu: nadpisania nie ma tylko wtedy,
+      # gdy ls-remote pokaże, że tip naprawdę się ruszył.
       - name: Zapisz stan do prywatnego gista
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: python3 tvc_state.py push --state-dir /home/runner/tvc_state --logs-dir "$TVC_LOG_DIR"
 
@@ -334,6 +445,7 @@ jobs:
       # Commit powstaje w osobnym worktree z origin/main (bez rebase i bez konfliktów:
       # przy odrzuconym pushu bierzemy świeże origin/main i kładziemy plik jeszcze raz).
       - name: Publikuj do repo tylko pliki publiczne
+        if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
           PUB="fusion_$(date -u +%Y-%m-%d).json autopilot_health.json"
@@ -392,10 +504,10 @@ jobs:
           echo "Push do repo nie przeszedł 5 razy, a origin/main się NIE ruszył — realny problem z zapisem."
           exit 1
 
-      # v0.4 — alert dopiero przy 3 krytycznych awariach Z RZĘDU (~15 min bez świeżych
-      # danych). Wcześniej odzywał się po każdym pojedynczym cyklu, co przy 288 cyklach
-      # na dobę dawało kilka fałszywych alarmów dziennie przy ~1,4% realnych awarii.
-      - name: Alert Telegram (dopiero przy 3 awariach z rzędu)
+      # v0.4 — alert dopiero przy 2 krytycznych awariach Z RZĘDU (~20 min bez świeżych
+      # danych przy cyklu co 10 min). Skip kadencji tu nie dociera: ten krok patrzy
+      # tylko na output health, a health przy skipie w ogóle nie biegnie.
+      - name: Alert Telegram (dopiero przy 2 awariach z rzędu)
         if: steps.health.outputs.alert == 'true'
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
@@ -416,24 +528,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 15.10.2026: alarm leciał przy KAŻDYM nieudanym przebiegu, a cron chodzi
-          # co 5 minut — jedna awaria trwająca godzinę dawała 12 identycznych
-          # wiadomości na Telegramie. Teraz: pierwsza porażka alarmuje od razu,
-          # potem przypomnienie co ~godzinę (co 12. porażka z rzędu). Awaria nigdy
-          # nie przechodzi niezauważona, ale nie zasypuje skrzynki.
+          # Skip kadencji (krótki sukces co 5 min) i anulowanie NIE przerywają serii
+          # i same nie są awarią — inaczej co drugi dispatch gasiłby alarm.
+          # Przypomnienie co INFRA_REMINDER_EVERY awarii pełnego cyklu (~1 h przy 10 min).
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
             echo "Brak sekretów Telegram — pomijam alert."; exit 0
           fi
           RUNS=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
                    -H "Accept: application/vnd.github+json" \
-                   "https://api.github.com/repos/${{ github.repository }}/actions/workflows/tvc-autopilot.yml/runs?branch=main&status=completed&per_page=20" || true)
-          # Ile zakończonych przebiegów z rzędu (od najnowszego) padło.
-          # Ten przebieg trwa, więc na liście zakończonych go nie ma → +1.
+                   "https://api.github.com/repos/${{ github.repository }}/actions/workflows/tvc-autopilot.yml/runs?branch=main&status=completed&per_page=40" || true)
           # Błąd API albo nie-JSON = 1, czyli alarmujemy (lepiej raz za dużo niż cisza).
-          STREAK=$(printf '%s' "$RUNS" | python3 -c "import json,sys,itertools;r=json.load(sys.stdin).get('workflow_runs') or [];print(1+sum(1 for _ in itertools.takewhile(lambda x:x.get('conclusion')=='failure',r)))" 2>/dev/null || echo 1)
-          echo "Porażki z rzędu: $STREAK"
-          if [ "$STREAK" -ne 1 ] && [ $(( STREAK % 12 )) -ne 0 ]; then
-            echo "Alarm już wysłany przy pierwszej porażce — wyciszam (przypomnienie co 12.)."
+          STREAK=$(printf '%s' "$RUNS" | python3 cadence.py infra-streak 2>/dev/null || echo 1)
+          EVERY=$(python3 -c "import cadence; print(cadence.INFRA_REMINDER_EVERY)" 2>/dev/null || echo 6)
+          echo "Porażki z rzędu: $STREAK (przypomnienie co $EVERY)"
+          if [ "$STREAK" -ne 1 ] && [ $(( STREAK % EVERY )) -ne 0 ]; then
+            echo "Alarm już wysłany przy pierwszej porażce — wyciszam."
             exit 0
           fi
           # 15.10.2026: komunikat zgadywał "(checkout / Python / pip / push)".
@@ -448,7 +557,7 @@ jobs:
             OGON="Padł krok: ${KROK}"
           else
             OGON="Padł krok: ${KROK}
-          ⏳ Trwa już $STREAK cykli z rzędu — autopilot nie działa od ok. $(( STREAK * 5 / 60 )) h"
+          ⏳ Trwa już $STREAK pełnych cykli z rzędu — autopilot nie działa od ok. $(( STREAK * 10 / 60 )) h"
           fi
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
