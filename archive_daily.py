@@ -369,20 +369,34 @@ def open_gist(gist_dir: Path | None, workdir: Path) -> Path:
     return gdir
 
 
-def gist_rev_as_of(gdir: Path, day: date) -> tuple[str, str] | None:
-    """Ostatni commit gista z datą (committer) przed północą UTC kończącą dzień."""
+def _rev_before(gdir: Path, ref: str, day: date) -> tuple[str, str] | None:
+    """Ostatni commit refu z datą committera przed północą UTC kończącą dzień."""
     end = datetime(day.year, day.month, day.day, tzinfo=timezone.utc) + timedelta(days=1)
-    # git --before jest włącznie (<=), więc 23:59:59 = ściśle przed północą
     stamp = (end - timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    proc = _ggit(gdir, "rev-list", "-1", "--format=%H %ct", f"--before={stamp}", "HEAD", check=False)
+    exists = _ggit(gdir, "rev-parse", "--verify", "--quiet", ref, check=False)
+    if exists.returncode != 0:
+        return None
+    proc = _ggit(gdir, "rev-list", "-1", "--format=%H %ct", f"--before={stamp}", ref, check=False)
     lines = [ln for ln in proc.stdout.splitlines() if ln and not ln.startswith("commit ")]
     if proc.returncode != 0 or not lines:
         return None
     sha, ct = lines[0].split()
     when = datetime.fromtimestamp(int(ct), tz=timezone.utc)
-    if when >= end:      # --before liczy w sekundach; pilnujemy granicy wprost
+    if when >= end:
         return None
     return sha, when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def gist_rev_as_of(gdir: Path, day: date) -> tuple[str, str] | None:
+    """Ostatni commit gista z datą (committer) przed północą UTC kończącą dzień.
+
+    Master aktywnego gista trzyma tylko bieżący tip. Odcisk poprzedniego dnia
+    leży na refs/heads/daily-YYYY-MM-DD (jedna rewizja, bez starej historii).
+    """
+    found = _rev_before(gdir, "HEAD", day)
+    if found:
+        return found
+    return _rev_before(gdir, f"daily-{day.isoformat()}", day)
 
 
 def _gist_blob(gdir: Path, rev: str, name: str) -> bytes:

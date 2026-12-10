@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
-"""Kadencja pełnego cyklu autopilota: co 10 minut, przy cronie co 5 minut.
+"""Kadencja pełnego cyklu autopilota: nie częściej niż co 9,5 minuty.
 
-Slot pełnego cyklu to minuta UTC, której reszta z dzielenia przez 10 jest < 5
-(np. :00–:04 i :10–:14). Cron co 5 minut, niezależnie od fazy, trafia w dokładnie
-jeden taki slot na każde 10 minut. Drugi strzał w tym samym oknie 5 minut
-odpada, gdy poprzedni cykl zaczął się mniej niż 9,5 minuty temu.
+Dispatch cron-job.org zostaje co 5 minut i bywa spóźniony albo w ogóle nie
+przychodzi. Pełny cykl startuje, gdy od cycle_started_at minęło >= 9,5 min
+(albo znacznika jeszcze nie ma), niezależnie od minuty na zegarze. Drugi
+strzał wcześniej kończy się kodem 0 i nie wchodzi do kolejki pisarzy.
 
-Okna godzinowe (strażnik online, niedzielny recap, EOD) patrzą na START cyklu,
-nie na chwilę dojścia do kroku, i mają limit minuty 20 — spóźniony start za
-kolejką concurrency nadal łapie okno. Drugi start w tym samym oknie jest no-op
-(znacznik w autopilot_health.json).
-
-Pominięty slot kończy się kodem 0. To nie jest awaria i nie wchodzi w licznik
-alarmu infrastruktury (krótki sukces albo anulowanie jest pomijane w serii).
-
-Nie ustawiać crona na co 10 minut w minutach :05–:09, :15–:19, … — taki
-harmonogram omija każdy slot. Zostaw cron-job.org co 5 minut.
+Okna godzinowe patrzą na START cyklu. Cała godzina (minuta < 60) łapie
+spóźniony dispatch; znacznik windows_done pilnuje jednego odpalenia.
 """
 from __future__ import annotations
 
@@ -28,7 +20,7 @@ from datetime import datetime, timezone
 SLOT_MOD = 10
 SLOT_ON_MINUTES = 5          # minuta % 10 < 5 → pełny cykl
 MIN_GAP_SECONDS = 570        # 9,5 min od startu poprzedniego pełnego cyklu
-WINDOW_MINUTE_LIMIT = 20     # start w HH:00–HH:19 łapie okno (było MIN < 15)
+WINDOW_MINUTE_LIMIT = 60     # cała godzina UTC; spóźniony dispatch nadal łapie okno
 SHORT_SUCCESS_SECONDS = 120  # krótszy sukces workflow = skip kadencji, nie „naprawa”
 INFRA_REMINDER_EVERY = 6     # co ~godzinę przy cyklu co 10 min (było 12 × 5 min)
 
@@ -84,16 +76,25 @@ def _github_output(key: str, value: str) -> None:
         fh.write(f"{key}={value}\n")
 
 
-def cmd_slot() -> int:
+def due_for_cycle(now: datetime, health: dict, force: bool) -> tuple[bool, str]:
+    """Pełny cykl, gdy minęło >= 9,5 min od startu poprzedniego — albo force."""
+    if force:
+        return True, "force"
+    if too_soon(health, now):
+        return False, "za wcześnie"
+    return True, "odstęp OK"
+
+
+def cmd_slot(health_path: str = "") -> int:
     now = _now()
-    run = forced() or on_slot(now.minute)
+    health = load_health(health_path) if health_path else {}
+    run, why = due_for_cycle(now, health, forced())
     _github_output("run", "true" if run else "false")
-    if forced():
-        print(f"[cadence] force — pełny cykl ({now.strftime('%H:%M')} UTC).")
-    elif run:
-        print(f"[cadence] slot 10 min ({now.strftime('%H:%M')} UTC) — pełny cykl.")
+    if run:
+        print(f"[cadence] pełny cykl ({now.strftime('%H:%M')} UTC) — {why}.")
     else:
-        print(f"[cadence] poza slotem 10 min ({now.strftime('%H:%M')} UTC) — czysty skip.")
+        started = health.get("cycle_started_at") or "?"
+        print(f"[cadence] {now.strftime('%H:%M')} UTC — {why} (poprzedni start {started}). Czysty skip.")
     return 0
 
 
@@ -252,7 +253,8 @@ def cmd_infra_streak() -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("slot")
+    slot = sub.add_parser("slot")
+    slot.add_argument("--health", default="")
     g = sub.add_parser("gap")
     g.add_argument("--health", required=True)
     sub.add_parser("stamp")
@@ -268,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("infra-streak")
     a = ap.parse_args(argv)
     if a.cmd == "slot":
-        return cmd_slot()
+        return cmd_slot(a.health)
     if a.cmd == "gap":
         return cmd_gap(a.health)
     if a.cmd == "stamp":
