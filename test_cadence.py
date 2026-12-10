@@ -38,14 +38,14 @@ def test_five_minute_cron_hits_every_window():
             ticks.append(t)
             t += timedelta(minutes=5)
         accepted = []
-        last = None
         for tick in ticks:
-            if not cadence.on_slot(tick.minute):
-                continue
-            if last is not None and (tick - last).total_seconds() < cadence.MIN_GAP_SECONDS:
+            health = {}
+            if accepted:
+                health["cycle_started_at"] = accepted[-1].isoformat()
+            run, _why = cadence.due_for_cycle(tick, health, False)
+            if not run:
                 continue
             accepted.append(tick)
-            last = tick
         # odstęp między pełnymi cyklami: 10 min (dwa ticki co 5, jeden odpuszczony)
         gaps = [(b - a).total_seconds() for a, b in zip(accepted, accepted[1:])]
         if any(g < cadence.MIN_GAP_SECONDS for g in gaps):
@@ -90,20 +90,30 @@ def test_five_minute_cron_hits_every_window():
     ok("cron co 5 min, fazy 0–4: cykl co 10 min, okna 04/18/20 łapią ≥1 start, recap raz")
 
 
-def test_ten_minute_cron_off_phase_misses():
-    """Dokumentacja: cron co 10 min w minutach ≥5 omija wszystkie sloty. Zostaw co 5 min."""
-    start = datetime(2026, 12, 13, 18, 5, tzinfo=UTC)  # niedziela
-    ticks = [start + timedelta(minutes=10 * i) for i in range(3)]
-    if any(cadence.on_slot(t.minute) for t in ticks):
-        fail("minuty :05/:15/:25 nie powinny być slotem")
+def test_missed_dispatch_still_runs():
+    """07:30 nie przyszło. Następny dispatch o 07:35 (poza dawnym slotem) robi pełny cykl."""
+    started = datetime(2026, 12, 10, 7, 20, tzinfo=UTC)
+    health = {"cycle_started_at": started.isoformat()}
+    missed_followup = datetime(2026, 12, 10, 7, 25, tzinfo=UTC)  # 5 min — za wcześnie
+    late = datetime(2026, 12, 10, 7, 35, tzinfo=UTC)  # 15 min, minuta :35
+    too_early, _ = cadence.due_for_cycle(missed_followup, health, False)
+    caught, why = cadence.due_for_cycle(late, health, False)
+    if too_early:
+        fail("5 min po starcie nie może być pełnym cyklem")
         return
-    ok("cron co 10 min od :05 omija sloty — cron-job.org zostaje co 5 min")
+    if not caught:
+        fail(f"07:35 po zgubionym 07:30 powinno iść ({why})")
+        return
+    if cadence.on_slot(late.minute):
+        fail("07:35 nie jest dawnym slotem — test ma łapać właśnie taki dispatch")
+        return
+    ok("zgubiony dispatch :30 nadrabia kolejny strzał po 9,5 min, także poza slotem")
 
 
 def test_late_start_still_inside_widened_window():
-    late = datetime(2026, 12, 13, 18, 16, tzinfo=UTC)
+    late = datetime(2026, 12, 13, 18, 45, tzinfo=UTC)
     os.environ["TVC_CYCLE_HOUR"] = "18"
-    os.environ["TVC_CYCLE_MIN"] = "16"
+    os.environ["TVC_CYCLE_MIN"] = "45"
     os.environ["TVC_CYCLE_DOW"] = "7"
     os.environ["TVC_CYCLE_DATE"] = "2026-12-13"
     os.environ["TVC_CYCLE_STARTED"] = late.isoformat(timespec="seconds")
@@ -113,12 +123,12 @@ def test_late_start_still_inside_widened_window():
         if key.startswith("TVC_CYCLE_"):
             del os.environ[key]
     if not fire:
-        fail("start 18:16 wypadł z okna o limicie 20")
+        fail("start 18:45 wypadł z okna całej godziny")
         return
     if too_late:
-        fail("limit 15 nie powinien łapać 18:16 — po to jest 20")
+        fail("limit 15 nie powinien łapać 18:45")
         return
-    ok("spóźniony start 18:16 łapie okno (limit 20), stary limit 15 już nie")
+    ok("spóźniony start 18:45 łapie okno godziny; wąskie 15 min już nie")
 
 
 def test_gap_and_force(tmp: Path):
@@ -149,14 +159,18 @@ def test_gap_and_force(tmp: Path):
 
 
 def test_off_slot_exit_and_windows_mark(tmp: Path):
-    os.environ["TVC_NOW"] = "2026-12-10T12:07:00+00:00"
     os.environ.pop("FORCE", None)
-    if cadence.cmd_slot() != 0:
-        fail("slot poza oknem nie może kończyć się błędem")
+    recent = {"cycle_started_at": "2026-12-10T12:05:00+00:00"}
+    early, _ = cadence.due_for_cycle(datetime(2026, 12, 10, 12, 7, tzinfo=UTC), recent, False)
+    late, _ = cadence.due_for_cycle(datetime(2026, 12, 10, 12, 20, tzinfo=UTC), recent, False)
+    if early or not late:
+        fail(f"próg 9,5 min: 12:07={early} 12:20={late}")
         return
-    os.environ["TVC_NOW"] = "2026-12-10T12:02:00+00:00"
-    if cadence.cmd_slot() != 0:
-        fail("slot w oknie nie może kończyć się błędem")
+    os.environ["TVC_NOW"] = "2026-12-10T12:07:00+00:00"
+    path = tmp / "recent.json"
+    path.write_text(json.dumps(recent))
+    if cadence.cmd_slot(str(path)) != 0:
+        fail("za wczesny dispatch nie może kończyć się błędem")
         return
     os.environ.pop("TVC_NOW", None)
     health_path = tmp / "h.json"
@@ -249,8 +263,15 @@ def test_workflow_contract():
     if "cadence.py slot" not in auto or "cadence.py gap" not in auto:
         fail("workflow nie woła bramki kadencji")
         return
-    if "minute-limit 20" not in auto:
-        fail("okna nie są poszerzone do minuty 20")
+    if "minute-limit 60" not in auto:
+        fail("okna nie obejmują całej godziny (spóźniony dispatch)")
+        return
+    if "cadence.py slot --health" not in auto:
+        fail("bramka nie czyta cycle_started_at")
+        return
+    rotate = (root / ".github/workflows/tvc-state-rotate.yml").read_text(encoding="utf-8")
+    if "group: tvc-fusion" not in rotate or "potwierdzam == 'TAK'" not in rotate:
+        fail("rotacja gista ma iść w tej samej kolejce i tylko po TAK")
         return
     if "INFRA_REMINDER" in auto:
         pass
@@ -260,14 +281,14 @@ def test_workflow_contract():
     if "streak >= 3" in auto:
         fail("próg alarmu cyklu nadal jest 3 (to było ~15 min przy cronie co 5)")
         return
-    ok("workflow: jedna kolejka pisarzy, skip poza nią, okna 20 min, alarm pod 10 min")
+    ok("workflow: kolejka pisarzy, próg 9,5 min, okna na całą godzinę, rotacja za TAK")
 
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as raw:
         tmp = Path(raw)
         test_five_minute_cron_hits_every_window()
-        test_ten_minute_cron_off_phase_misses()
+        test_missed_dispatch_still_runs()
         test_late_start_still_inside_widened_window()
         test_gap_and_force(tmp)
         test_off_slot_exit_and_windows_mark(tmp)

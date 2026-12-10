@@ -90,10 +90,13 @@ def env_for(bare: Path) -> dict:
     return env
 
 
-def run_state(args: list[str], cwd: Path, bare: Path) -> subprocess.CompletedProcess:
+def run_state(args: list[str], cwd: Path, bare: Path, extra: dict | None = None) -> subprocess.CompletedProcess:
+    env = env_for(bare)
+    if extra:
+        env.update(extra)
     return subprocess.run(
         [sys.executable, str(ROOT / "tvc_state.py"), *args],
-        cwd=cwd, env=env_for(bare), capture_output=True, text=True,
+        cwd=cwd, env=env, capture_output=True, text=True,
     )
 
 
@@ -131,6 +134,8 @@ def test_classify_and_redact():
         "remote: Gist does not support directories.": "directories",
         "! [rejected] HEAD -> master (fetch first)\nhint: non-fast-forward": "rejected",
         "fatal: unable to access: The requested URL returned error: 503": "other",
+        "remote: error: Repository is above its size quota. Contact GitHub Support\n"
+        "! [remote rejected] HEAD -> master (pre-receive hook declined)": "size",
     }
     for text, want in samples.items():
         got = tvc_state.classify_push_failure(text)
@@ -313,8 +318,8 @@ exit 0
     conn.execute("INSERT INTO positions (status) VALUES ('kept')")
     conn.commit(); conn.close()
     push = run_state(["push", "--state-dir", str(state), "--logs-dir", str(logs)], work, bare)
-    if push.returncode != 0 or "bez nowego last_cycle.log" not in push.stdout:
-        fail(f"push z sekretem w logu nie wszedł bez logu:\n{push.stdout}\n{push.stderr}")
+    if push.returncode != 0:
+        fail(f"push bez logu w giście nie wszedł:\n{push.stdout}\n{push.stderr}")
         return
     if "ghp_ABCDEFGHIJKLMNOP" in push.stdout or "SECRET_MARKER" in push.stdout:
         fail("publiczny log pusha zawiera sekret")
@@ -324,15 +329,126 @@ exit 0
     if positions(chk / "paper_trades.db") != 3:
         fail("po odcięciu logu zginęła nowa pozycja")
         return
-    logged = (chk / "last_cycle.log").read_text(errors="replace")
-    if "SECRET_MARKER" in logged or "ghp_" in logged:
-        fail("tip gista dostał log z sekretem")
+    if (chk / "last_cycle.log").exists():
+        fail("last_cycle.log nadal jest w tipie gista")
         return
-    ok("sekret w last_cycle.log nie blokuje stanu: ponowienie bez nowego logu, tip bez markera")
+    ok("log cyklu nie wchodzi do gista; stan z nową pozycją tak")
+
+
+def test_select_active_gist():
+    try:
+        tvc_state.select_active_gist([
+            {"id": "aaaabbbb", "description": tvc_state.ACTIVE_GIST_DESCRIPTION, "public": True},
+        ])
+    except SystemExit:
+        fail("publiczny gist nie może być wybrany ani ubić procesu")
+        return
+    one = tvc_state.select_active_gist([
+        {"id": "aaaabbbbccccdddd", "description": "inne", "public": False},
+        {"id": "1111222233334444", "description": tvc_state.ACTIVE_GIST_DESCRIPTION, "public": False},
+    ])
+    if one != "1111222233334444":
+        fail(f"wybór aktywnego gista: {one}")
+        return
+    try:
+        tvc_state.select_active_gist([
+            {"id": "1111222233334444", "description": tvc_state.ACTIVE_GIST_DESCRIPTION, "public": False},
+            {"id": "aaaabbbbccccdddd", "description": tvc_state.ACTIVE_GIST_DESCRIPTION, "public": False},
+        ])
+        fail("dwa aktywne gisty powinny być błędem")
+        return
+    except RuntimeError:
+        pass
+    ok("wybór gista: jeden sekretny o dokładnym opisie, publiczny i dublet odpadają")
+
+
+def test_active_squash_and_rotate(tmp: Path):
+    bare = tmp / "gist.git"
+    init_bare(bare)
+    db = make_db(2)
+    files = {"paper_trades.db": db}
+    files["STATE_VERSION.json"] = manifest_for({"paper_trades.db": db}, 2)
+    seed(bare, files)
+    # Tip sprzed dzisiaj, żeby pin dnia miał sens.
+    src = tmp / "redate"
+    git(["clone", "-q", bare.as_uri(), str(src)], tmp)
+    env = os.environ.copy()
+    env["GIT_COMMITTER_DATE"] = "2026-12-09T18:00:00Z"
+    env["GIT_AUTHOR_DATE"] = "2026-12-09T18:00:00Z"
+    subprocess.run(["git", "commit", "--amend", "--no-edit", "--date", "2026-12-09T18:00:00Z"],
+                   cwd=src, env=env, check=True, capture_output=True)
+    git(["push", "--force", "origin", "HEAD:master"], src)
+    old = tip(bare)
+    work = tmp / "w"
+    work.mkdir()
+    state = tmp / "state"
+    if run_state(["pull", "--state-dir", str(state)], work, bare).returncode:
+        fail("pull active")
+        return
+    conn = sqlite3.connect(work / "paper_trades.db")
+    conn.execute("INSERT INTO positions (status) VALUES ('today')")
+    conn.commit(); conn.close()
+    push = run_state(["push", "--state-dir", str(state)], work, bare,
+                     extra={"TVC_STATE_ACTIVE": "1"})
+    if push.returncode != 0 or "jedna rewizja" not in push.stdout:
+        fail(f"squash tipu nie wszedł:\n{push.stdout}\n{push.stderr}")
+        return
+    if git(["rev-list", "--count", "HEAD"], bare).stdout.strip() != "1":
+        fail("aktywny gist ma więcej niż jedną rewizję na master")
+        return
+    if git(["rev-parse", "--verify", "daily-2026-12-09"], bare, check=False).returncode != 0:
+        fail("brak odcisku daily-2026-12-09")
+        return
+    day = tmp / "day"
+    git(["clone", "-q", "--branch", "daily-2026-12-09", bare.as_uri(), str(day)], tmp)
+    if positions(day / "paper_trades.db") != 2:
+        fail("odcisk dnia nie trzyma stanu sprzed pusha")
+        return
+    chk = tmp / "chk"
+    git(["clone", "-q", bare.as_uri(), str(chk)], tmp)
+    if positions(chk / "paper_trades.db") != 3:
+        fail("master po squashu nie ma nowej pozycji")
+        return
+    if tip(bare) == old:
+        fail("master nie przyjął nowego tipu")
+        return
+
+    dest = tmp / "new.git"
+    init_bare(dest)
+    readme = tmp / "readme"
+    git(["clone", "-q", dest.as_uri(), str(readme)], tmp)
+    git(["config", "user.email", "t@t.local"], readme)
+    git(["config", "user.name", "t"], readme)
+    (readme / "README.md").write_text("placeholder\n")
+    git(["add", "README.md"], readme)
+    git(["commit", "-q", "-m", "readme"], readme)
+    git(["push", "-q", "origin", "HEAD:master"], readme)
+    source_before = tip(bare)
+    rot = run_state(
+        ["rotate", "--state-dir", str(tmp / "rot")],
+        tmp, bare,
+        extra={"TVC_STATE_NEW_GIST_URL": dest.as_uri()},
+    )
+    if rot.returncode != 0 or "stary gist nietknięty" not in rot.stdout:
+        fail(f"rotacja nie weszła:\n{rot.stdout}\n{rot.stderr}")
+        return
+    if tip(bare) != source_before:
+        fail("rotacja ruszyła gist źródłowy")
+        return
+    copied = tmp / "copied"
+    git(["clone", "-q", dest.as_uri(), str(copied)], tmp)
+    if positions(copied / "paper_trades.db") != 3:
+        fail("nowy gist nie dostał aktualnego tipu")
+        return
+    if "aaaabbbbccccdddd" in rot.stdout:
+        fail("log rotacji zawiera przykładowe id")
+        return
+    ok("aktywny gist: jedna rewizja + odcisk dnia; rotacja kopiuje tip i nie rusza źródła")
 
 
 def main() -> int:
     test_classify_and_redact()
+    test_select_active_gist()
     with tempfile.TemporaryDirectory() as raw:
         base = Path(raw)
         for name, fn in (
@@ -340,6 +456,7 @@ def main() -> int:
             ("shallow", test_shallow_rejection_recovers_without_force),
             ("size", test_size_rejection_does_not_rewrite),
             ("secret", test_secret_in_log_retries_without_log),
+            ("squash", test_active_squash_and_rotate),
         ):
             sub = base / name
             sub.mkdir()

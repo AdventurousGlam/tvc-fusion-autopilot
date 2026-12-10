@@ -15,11 +15,9 @@ name: TVC Fusion Auto-Pilot
 
 on:
   # Wewnętrzny cron GitHuba usunięty — niewiarygodny przy interwałach <15 min.
-  # cron-job.org zostaje co 5 minut (nie da się go zmienić z repo). Pełny cykl
-  # idzie tylko w slocie 10 min: minuta UTC % 10 < 5. Reszta dispatchy kończy się
-  # czystym sukcesem w jobie `gate` i NIE wchodzi do kolejki concurrency — inaczej
-  # GitHub skasowałby oczekujący pełny cykl (zostaje tylko jeden pending).
-  # Nie przestawiać crona na co 10 min w minutach :05/:15/… — ominie każdy slot.
+  # cron-job.org zostaje co 5 minut. Pełny cykl idzie, gdy od startu poprzedniego
+  # minęło >= 9,5 min — także gdy dispatch :30 nie przyszedł, a :35/:40 tak.
+  # Zbyt wczesny dispatch kończy się w jobie `gate` (poza kolejką tvc-fusion).
   workflow_dispatch:
     inputs:
       force:
@@ -47,11 +45,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Slot 10 minut
+      - name: Czy minęło 9,5 min od pełnego cyklu
         id: slot
         env:
           FORCE: ${{ inputs.force == true && 'true' || 'false' }}
-        run: python3 cadence.py slot
+        run: python3 cadence.py slot --health autopilot_health.json
 
       - name: Alert gdy bramka slotu padnie
         if: failure()
@@ -268,7 +266,7 @@ jobs:
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
           set +e
-          python3 cadence.py window --name nopeek --hour 4 --minute-limit 20 --health autopilot_health.json
+          python3 cadence.py window --name nopeek --hour 4 --minute-limit 60 --health autopilot_health.json
           rc=$?
           set -e
           if [ "$rc" -eq 0 ]; then
@@ -326,7 +324,7 @@ jobs:
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
           set +e
-          python3 cadence.py window --name weekly --hour 18 --minute-limit 20 --dow 7 --health autopilot_health.json
+          python3 cadence.py window --name weekly --hour 18 --minute-limit 60 --dow 7 --health autopilot_health.json
           rc=$?
           set -e
           if [ "$rc" -eq 0 ]; then
@@ -348,7 +346,7 @@ jobs:
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: |
           set +e
-          python3 cadence.py window --name eod --hour 20 --minute-limit 20 --health autopilot_health.json
+          python3 cadence.py window --name eod --hour 20 --minute-limit 60 --health autopilot_health.json
           rc=$?
           set -e
           if [ "$rc" -eq 0 ]; then
@@ -436,6 +434,7 @@ jobs:
       # Push nie traktuje słowa "rejected" jako wyścigu: nadpisania nie ma tylko wtedy,
       # gdy ls-remote pokaże, że tip naprawdę się ruszył.
       - name: Zapisz stan do prywatnego gista
+        id: statepush
         if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
         run: python3 tvc_state.py push --state-dir /home/runner/tvc_state --logs-dir "$TVC_LOG_DIR"
@@ -504,6 +503,20 @@ jobs:
           echo "Push do repo nie przeszedł 5 razy, a origin/main się NIE ruszył — realny problem z zapisem."
           exit 1
 
+      # Ostrzeżenie, gdy same pliki tipu (nie historia) są już duże. Cykl się zapisuje.
+      - name: Alert gdy pliki stanu są duże
+        if: steps.statepush.outputs.state_error == 'size_warn'
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Brak sekretów Telegram — pomijam."; exit 0
+          fi
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "parse_mode=HTML" \
+            --data-urlencode "text=⚠️ <b>TVC Autopilot — pliki stanu są duże</b>
+          Tip gista ma co najmniej 40 MB. Historia i tak jest ściskana do jednej rewizji, ale warto sprawdzić bazę, zanim GitHub znowu odrzuci push.
+          Run #${{ github.run_number }} · $(date -u +%H:%M) UTC" >/dev/null || true
+
       # v0.4 — alert dopiero przy 2 krytycznych awariach Z RZĘDU (~20 min bez świeżych
       # danych przy cyklu co 10 min). Skip kadencji tu nie dociera: ten krok patrzy
       # tylko na output health, a health przy skipie w ogóle nie biegnie.
@@ -533,6 +546,19 @@ jobs:
           # Przypomnienie co INFRA_REMINDER_EVERY awarii pełnego cyklu (~1 h przy 10 min).
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
             echo "Brak sekretów Telegram — pomijam alert."; exit 0
+          fi
+          # Quota nie jest zwykłą awarią sieci: nie wyciszamy jej serią.
+          if [ "${{ steps.statepush.outputs.state_error }}" = "quota" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "parse_mode=HTML" \
+              --data-urlencode "text=⚠️ <b>TVC Autopilot — gist stanu przekroczył limit rozmiaru</b>
+          GitHub odrzucił push (repository is above its size quota). Tip nie został nadpisany i historia nie była ściągana.
+          Zostaw stary gist. Po merge: Actions → „TVC — nowy gist stanu” → wpisz TAK.
+          Autopilot przełączy się na sekretny gist o opisie <code>TVC Fusion state (active)</code>.
+          Run #${{ github.run_number }} · $(date -u +%H:%M) UTC
+          Log: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" >/dev/null || true
+            exit 0
           fi
           RUNS=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
                    -H "Accept: application/vnd.github+json" \
