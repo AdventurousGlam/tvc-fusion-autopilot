@@ -1,0 +1,74 @@
+# Paper Trader v1.0 + Northstar — zero kredytów AI, publiczne świece, bez kluczy giełd.
+# Stan (pozycje, equity, sygnały) żyje wyłącznie w prywatnym gistcie TVC_STATE_GIST_ID.
+# Dziennik terminala: bots_journal.json w giście TVC_BOTS_JOURNAL_GIST_ID (merge-safe).
+# Logi kroków z liczbami idą przez ci_quiet.sh — publiczny log Actions ich nie widzi.
+name: TVC Paper Trader + Northstar
+
+on:
+  schedule:
+    - cron: "5 */4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tvc-fusion
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ secrets.GIST_PAT }}
+      TVC_STATE_GIST_ID: ${{ secrets.TVC_STATE_GIST_ID }}
+      TVC_BOTS_JOURNAL_GIST_ID: ${{ secrets.TVC_BOTS_JOURNAL_GIST_ID }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TVC_LOG_DIR: /home/runner/tvc_logs
+      TVC_BOTS_QUIET: "1"
+      TVC_EDUCATION_ONLY: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Pobierz stan z prywatnego gista
+        id: state
+        run: |
+          mkdir -p "$TVC_LOG_DIR"
+          python3 tvc_state.py pull --state-dir "$RUNNER_TEMP/tvc_state"
+
+      - name: Cykl Paper Trader + Northstar (zapis lokalny)
+        if: success()
+        env:
+          TVC_BOTS_SKIP_JOURNAL: "1"
+        run: bash ci_quiet.sh paper_northstar python3 -m bots.run_cycle
+
+      - name: Zapisz stan do prywatnego gista
+        if: success()
+        run: python3 tvc_state.py push --state-dir "$RUNNER_TEMP/tvc_state" --logs-dir "$TVC_LOG_DIR"
+
+      - name: Dziennik terminala bots_journal.json (merge-safe)
+        if: success()
+        run: bash ci_quiet.sh bots_journal python3 -m bots.run_cycle --journal-only
+
+      - name: Alert Telegram przy awarii
+        if: failure()
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Brak sekretów Telegram — pomijam alert."
+            exit 0
+          fi
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=TVC Paper/Northstar cycle failed. Run ${{ github.run_id }}" \
+            >/dev/null || true
