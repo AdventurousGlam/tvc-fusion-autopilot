@@ -67,6 +67,20 @@ STATE_FILES = [
     "om_cache.json",
     "tg_sent.json",
     "autopilot_health.json",
+    # Paper Trader + Northstar (osobny workflow). Autopilot ich nie liczy,
+    # ale musi je zachować przy zapisie jednej rewizji gista.
+    "paper_trader_state.json",
+    "paper_trader_trades.csv",
+    "northstar_state.json",
+    "northstar_live_signals.csv",
+]
+# Pliki, których tvc-autopilot nie tworzy. Gdy nie ma ich w katalogu roboczym,
+# push bierze kopię z klonu gista — inaczej aktywny gist (jedna rewizja) by je skasował.
+BOT_STATE_FILES = [
+    "paper_trader_state.json",
+    "paper_trader_trades.csv",
+    "northstar_state.json",
+    "northstar_live_signals.csv",
 ]
 MAX_FILE_BYTES = 90 * 1024 * 1024      # twardy limit gista przy git push = 100 MB / plik
 LOG_MAX_BYTES = 400 * 1024
@@ -611,6 +625,12 @@ def cmd_push(a: argparse.Namespace) -> None:
         die(6, "klon stanu i gist wybrany teraz to nie to samo — nie pcham")
     base = (sd / ".git" / BASE_FILE).read_text().strip()
     # --- walidacja przed zapisem ---
+    # Autopilot nie rusza stanu Paper Trader / Northstar. Jeśli pull skopiował
+    # te pliki, zostają w katalogu roboczym. Jeśli z jakiegoś powodu ich nie ma,
+    # a są w klonie gista, przywracamy je ZANIM zbudujemy listę `present`.
+    for f in BOT_STATE_FILES:
+        if not (root / f).is_file() and (sd / f).is_file():
+            shutil.copy2(sd / f, root / f)
     present = [f for f in STATE_FILES if (root / f).is_file()]
     if DB not in present:
         die(7, f"brak {DB} — nie zapisuję")
