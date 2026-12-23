@@ -362,6 +362,70 @@ def test_select_active_gist():
     ok("wybór gista: jeden sekretny o dokładnym opisie, publiczny i dublet odpadają")
 
 
+def test_pull_keep_preserves_foreign_gist_files(tmp: Path):
+    bare = tmp / "gist.git"
+    init_bare(bare)
+    db = make_db(2)
+    bot_csv = b"signal_id,source,symbol\nsynthetic-1,northstar,AAA\n"
+    files = {
+        "paper_trades.db": db,
+        "northstar_live_signals.csv": bot_csv,
+        "northstar_state.json": b'{"signals":[]}\n',
+        "paper_trader_state.json": b'{"ok":true}\n',
+        "paper_trader_trades.csv": b"id,source\n",
+    }
+    files["STATE_VERSION.json"] = manifest_for(files, 2)
+    seed(bare, files)
+
+    bots = tmp / "bots"
+    auto = tmp / "auto"
+    bots.mkdir(); auto.mkdir()
+    sb = tmp / "sb"
+    sa = tmp / "sa"
+    if run_state(["pull", "--state-dir", str(sb)], bots, bare).returncode:
+        fail("pull bots")
+        return
+    if run_state(["pull", "--state-dir", str(sa)], auto, bare).returncode:
+        fail("pull auto")
+        return
+
+    (bots / "northstar_live_signals.csv").write_bytes(
+        b"signal_id,source,symbol\nsynthetic-1,northstar,AAA\nsynthetic-2,northstar,BBB\n"
+    )
+    keep_b = run_state(["pull-keep", "--state-dir", str(sb), "--keep", "bots"], bots, bare)
+    if keep_b.returncode:
+        fail(f"pull-keep bots: {keep_b.stdout}\n{keep_b.stderr}")
+        return
+    push_b = run_state(["push", "--state-dir", str(sb)], bots, bare)
+    if push_b.returncode:
+        fail(f"push bots: {push_b.stdout}\n{push_b.stderr}")
+        return
+
+    conn = sqlite3.connect(auto / "paper_trades.db")
+    conn.execute("INSERT INTO positions (status) VALUES ('from-auto')")
+    conn.commit(); conn.close()
+    keep_a = run_state(["pull-keep", "--state-dir", str(sa), "--keep", "autopilot"], auto, bare)
+    if keep_a.returncode:
+        fail(f"pull-keep autopilot: {keep_a.stdout}\n{keep_a.stderr}")
+        return
+    if b"synthetic-2" not in (auto / "northstar_live_signals.csv").read_bytes():
+        fail("autopilot pull-keep zgubił zapis Paper/Northstar")
+        return
+    push_a = run_state(["push", "--state-dir", str(sa)], auto, bare)
+    if push_a.returncode:
+        fail(f"push autopilot po bots: {push_a.stdout}\n{push_a.stderr}")
+        return
+    chk = tmp / "chk"
+    git(["clone", "-q", "--depth", "1", bare.as_uri(), str(chk)], tmp)
+    if positions(chk / "paper_trades.db") != 3:
+        fail("tip zgubił pozycję autopilota")
+        return
+    if b"synthetic-2" not in (chk / "northstar_live_signals.csv").read_bytes():
+        fail("tip zgubił sygnał Paper/Northstar")
+        return
+    ok("pull-keep: równoległy zapis botów i autopilota nie cofa cudzych plików")
+
+
 def test_active_squash_and_rotate(tmp: Path):
     bare = tmp / "gist.git"
     init_bare(bare)
@@ -463,6 +527,7 @@ def main() -> int:
             ("shallow", test_shallow_rejection_recovers_without_force),
             ("size", test_size_rejection_does_not_rewrite),
             ("secret", test_secret_in_log_retries_without_log),
+            ("keep", test_pull_keep_preserves_foreign_gist_files),
             ("squash", test_active_squash_and_rotate),
         ):
             sub = base / name

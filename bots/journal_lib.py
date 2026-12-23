@@ -76,7 +76,7 @@ def _side(s):
 def _open_row(bot, ledger, pos, venue):
     bid = bot + (":" + ledger if ledger else "")
     label = BOT_LABELS.get(bot, bot) + (f" · {ledger}" if ledger else "")
-    coin = pos.get("coin")
+    coin = pos.get("coin") or pos.get("symbol")
     return {
         "bot": bot,
         "ledger": ledger,
@@ -90,8 +90,8 @@ def _open_row(bot, ledger, pos, venue):
         "size_units": pos.get("remaining", pos.get("size")),
         "size_usd": round(float(pos.get("remaining", pos.get("size") or 0)) * float(pos.get("entry") or 0), 2),
         "risk_usd": pos.get("risk_usdt"),
-        "sl_initial": pos.get("sl_initial") or pos.get("sl") or pos.get("stop"),
-        "sl_current": pos.get("sl") or pos.get("stop"),
+        "sl_initial": pos.get("sl_initial") or pos.get("sl") or pos.get("stop") or pos.get("stop_loss"),
+        "sl_current": pos.get("sl") or pos.get("stop") or pos.get("stop_loss"),
         "tp1": pos.get("tp1") or pos.get("tp"),
         "tp2": pos.get("tp2"),
         "status": "open",
@@ -108,7 +108,7 @@ def _closed_row(bot, ledger, tr, venue):
     bid = bot + (":" + ledger if ledger else "")
     label = BOT_LABELS.get(bot, bot) + (f" · {ledger}" if ledger else "")
     reason = EXIT_MAP.get(tr.get("reason") or "", "other")
-    coin = tr.get("coin")
+    coin = tr.get("coin") or tr.get("symbol")
     return {
         "bot": bot,
         "ledger": ledger,
@@ -119,11 +119,11 @@ def _closed_row(bot, ledger, tr, venue):
         "entry_time": tr.get("entry_time"),
         "entry": tr.get("entry"),
         "size_units": tr.get("size"),
-        "exit_time": tr.get("exit_time"),
-        "exit": tr.get("exit"),
+        "exit_time": tr.get("exit_time") or tr.get("closed_at_utc"),
+        "exit": tr.get("exit") if tr.get("exit") is not None else tr.get("exit_price"),
         "exit_reason": reason,
         "pnl_usd": tr.get("pnl_usdt"),
-        "r_multiple": tr.get("pnl_r"),
+        "r_multiple": tr.get("pnl_r") if tr.get("pnl_r") is not None else tr.get("r_multiple"),
         "fees_usd": tr.get("fees"),
         "status": "closed" if reason != "expired" else "cancelled",
         "closed_at": tr.get("exit_time"),

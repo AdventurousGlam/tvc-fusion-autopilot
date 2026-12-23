@@ -437,7 +437,20 @@ jobs:
         id: statepush
         if: success() && steps.cadence.outputs.run == 'true'
         working-directory: /home/runner/home-clone/Claude/TVCFusion
-        run: python3 tvc_state.py push --state-dir /home/runner/tvc_state --logs-dir "$TVC_LOG_DIR"
+        run: |
+          set -euo pipefail
+          # Paper/Northstar może zapisać swoje 4 pliki w trakcie tego cyklu.
+          # pull-keep zostawia wyliczony stan autopilota i bierze świeże
+          # paper_trader_* / northstar_* z tipu, żeby ich nie cofnąć.
+          for i in 1 2 3 4 5; do
+            python3 tvc_state.py pull-keep --state-dir /home/runner/tvc_state --keep autopilot
+            if python3 tvc_state.py push --state-dir /home/runner/tvc_state --logs-dir "$TVC_LOG_DIR"; then
+              exit 0
+            fi
+            echo "Zapis gista nie wszedł (próba $i) — odświeżam tip i ponawiam."
+            sleep $((i * 3))
+          done
+          exit 1
 
       # Do PUBLICZNEGO repo trafia tylko: fusion_<data UTC>.json, autopilot_health.json
       # (status, bez wyników) i — gdy TVC_PUBLISH_RESULTS_JSON=1 — results.json.
