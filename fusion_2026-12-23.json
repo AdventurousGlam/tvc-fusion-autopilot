@@ -1,14 +1,14 @@
 {
   "date": "2026-12-23",
-  "version": "auto-2227",
-  "regime": "TRENDING_DOWN_VOLATILE",
+  "version": "auto-2240",
+  "regime": "RANGING",
   "regime_details": {
     "bull_pts": 2,
-    "bear_pts": 5,
+    "bear_pts": 4,
     "bull_has_momentum": true,
     "bear_has_momentum": true,
     "signals": [
-      "24h=-4.1% (strong bear)",
+      "24h=-2.9% (bear)",
       "7d=+7.1% (strong bull)",
       "EMA8<EMA21 (bear)",
       "2/3 red + lower highs (bear structure)",
@@ -16,7 +16,7 @@
     ],
     "version": "2.0"
   },
-  "regime_note": "Auto-generated 2026-12-23 22:27 UTC. BTC $47165 (-4.14% 24h), F&G 10 (Extreme Fear), BTC.D 53.73%. Regime v2.0: bull=2 bear=5 → TRENDING_DOWN_VOLATILE. Weekday sizing ×1.0.",
+  "regime_note": "Auto-generated 2026-12-23 22:40 UTC. BTC $47149 (-2.87% 24h), F&G 10 (Extreme Fear), BTC.D 53.75%. Regime v2.0: bull=2 bear=4 → RANGING. Weekday sizing ×1.0.",
   "weights": {
     "onchain": 0.4,
     "ta": 0.4,
@@ -28,36 +28,36 @@
     {
       "rank": 1,
       "ticker": "DOT",
-      "direction": null,
+      "direction": "long",
       "score": 60,
-      "action": "HOLD",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0,
-      "entry_low": null,
-      "entry_high": null,
-      "sl": null,
-      "tp1": null,
-      "tp2": null,
+      "action": "BUY",
+      "regime": "RANGING",
+      "size_pct": 0.3,
+      "entry_low": 0.546535,
+      "entry_high": 0.550392,
+      "sl": 0.541882,
+      "tp1": 0.570856,
+      "tp2": 0.574919,
       "sources": {
-        "onchain": 59,
-        "ta": 59,
-        "technical": 59,
+        "onchain": 58,
+        "ta": 61,
+        "technical": 61,
         "news": 50,
         "sentiment": 38,
-        "momentum": 58,
+        "momentum": 59,
         "onchain_debug": {
-          "momentum": 47.9,
-          "cvd": 89.5,
-          "cvd_ratio": 0.197,
+          "momentum": 50.2,
+          "cvd": 85.2,
+          "cvd_ratio": 0.176,
           "sm": 50.0,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 59.5
+          "final": 58.8
         }
       },
-      "momentum_score": 58,
+      "momentum_score": 59,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -69,13 +69,86 @@
         "15m": {
           "trend": "bullish",
           "last_event": "BOS_UP",
-          "last_event_price": 0.558,
+          "last_event_price": 0.56,
           "score": 75
         }
       },
-      "levels": null,
-      "fib_position": 0.41702127659574495,
-      "entry_quality": null,
+      "levels": {
+        "rr": 3.4,
+        "atr_pct": 1.15,
+        "ema21_1h": 0.548464,
+        "supports": [
+          {
+            "price": 0.555,
+            "touches": 4.0,
+            "labels": [
+              "swing1h_H"
+            ]
+          },
+          {
+            "price": 0.549463,
+            "touches": 3.5,
+            "labels": [
+              "EMA21_1h",
+              "Fib61.8",
+              "swing1h_H"
+            ]
+          },
+          {
+            "price": 0.544,
+            "touches": 2.0,
+            "labels": [
+              "swing1h_L"
+            ]
+          },
+          {
+            "price": 0.537,
+            "touches": 2.0,
+            "labels": [
+              "swing1h_L"
+            ]
+          }
+        ],
+        "resistances": [
+          {
+            "price": 0.561,
+            "touches": 1.0,
+            "labels": [
+              "swing1h_L"
+            ]
+          },
+          {
+            "price": 0.572,
+            "touches": 1.0,
+            "labels": [
+              "swing1h_L"
+            ]
+          },
+          {
+            "price": 0.576071,
+            "touches": 3.5,
+            "labels": [
+              "swingD_H",
+              "Fib50.0"
+            ]
+          },
+          {
+            "price": 0.579,
+            "touches": 1.0,
+            "labels": [
+              "swing1h_H"
+            ]
+          }
+        ]
+      },
+      "fib_position": 0.4212765957446811,
+      "entry_quality": {
+        "verdict": "wait",
+        "flags": [
+          "extended"
+        ],
+        "note": "R:R 3.4 · SL 1.2% pod swing1h_H · TP1 swing1h_L · ATR1h 1.15% · extended"
+      },
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
@@ -88,10 +161,10 @@
         },
         "cvd": {
           "read": "spot_led_up",
-          "ratio_4h": 0.197,
-          "px_4h": 1.45,
-          "oi_4h": 0.68,
-          "oi_24h": -2.18
+          "ratio_4h": 0.176,
+          "px_4h": 1.64,
+          "oi_4h": 0.42,
+          "oi_24h": -1.81
         },
         "funding_h": 0.00125,
         "flush": {
@@ -106,25 +179,28 @@
             "cvd_accum": 10
           }
         },
-        "agree": 0,
-        "confirms": [],
+        "agree": 2,
+        "confirms": [
+          "cvd",
+          "flush"
+        ],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD spot_led_up (+0.20, OI4h 0.68%) · Flush 0 low · Pump 10 low · fund +0.0013%/h"
+        "note": "SM neutral (+0.00, $0M) · CVD spot_led_up (+0.18, OI4h 0.42%) · Flush 0 low · Pump 10 low · fund +0.0013%/h · zgoda 2/3 [cvd,flush]"
       },
       "onchain_debug": {
-        "momentum": 47.9,
-        "cvd": 89.5,
-        "cvd_ratio": 0.197,
+        "momentum": 50.2,
+        "cvd": 85.2,
+        "cvd_ratio": 0.176,
         "sm": 50.0,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 59.5
+        "final": 58.8
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 59/100 (daily 56 · 1h momo 58 · MS 1h:neutral · 15m:bullish/BOS_UP). Current $0.56 (-3.29% 24h).",
-      "invalidation_note": "Not entered"
+      "risk_flag": "Auto-generated 22:40. TA 61/100 (daily 57 · 1h momo 59 · MS 1h:neutral · 15m:bullish/BOS_UP). Current $0.56 (-1.76% 24h).",
+      "invalidation_note": "SL @ $0.541882 · R:R 3.4 · SL 1.2% pod swing1h_H · TP1 swing1h_L · ATR1h 1.15% · extended"
     },
     {
       "rank": 2,
@@ -132,7 +208,7 @@
       "direction": null,
       "score": 55,
       "action": "HOLD",
-      "regime": "TRENDING_DOWN_VOLATILE",
+      "regime": "RANGING",
       "size_pct": 0,
       "entry_low": null,
       "entry_high": null,
@@ -140,31 +216,31 @@
       "tp1": null,
       "tp2": null,
       "sources": {
-        "onchain": 53,
+        "onchain": 52,
         "ta": 65,
         "technical": 65,
         "news": 50,
         "sentiment": 38,
-        "momentum": 60,
+        "momentum": 59,
         "onchain_debug": {
-          "momentum": 48.3,
-          "cvd": 65.7,
-          "cvd_ratio": 0.078,
+          "momentum": 50.7,
+          "cvd": 58.1,
+          "cvd_ratio": 0.041,
           "sm": 50.0,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 53.6
+          "final": 52.2
         }
       },
-      "momentum_score": 60,
+      "momentum_score": 59,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
           "trend": "bullish",
           "last_event": "BOS_UP",
-          "last_event_price": 5.837,
+          "last_event_price": 5.835,
           "score": 75
         },
         "15m": {
@@ -175,7 +251,7 @@
         }
       },
       "levels": null,
-      "fib_position": 0.44658119658119677,
+      "fib_position": 0.4513888888888888,
       "entry_quality": null,
       "layers": {
         "smart_money": {
@@ -189,10 +265,10 @@
         },
         "cvd": {
           "read": "neutral",
-          "ratio_4h": 0.078,
-          "px_4h": 1.5,
-          "oi_4h": 1.93,
-          "oi_24h": -1.2
+          "ratio_4h": 0.041,
+          "px_4h": 1.46,
+          "oi_4h": 1.68,
+          "oi_24h": -0.7
         },
         "funding_h": 0.00125,
         "flush": {
@@ -208,21 +284,21 @@
         "agree": 0,
         "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD neutral (+0.08, OI4h 1.93%) · Flush 0 low · Pump 0 low · fund +0.0013%/h"
+        "note": "SM neutral (+0.00, $0M) · CVD neutral (+0.04, OI4h 1.68%) · Flush 0 low · Pump 0 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 48.3,
-        "cvd": 65.7,
-        "cvd_ratio": 0.078,
+        "momentum": 50.7,
+        "cvd": 58.1,
+        "cvd_ratio": 0.041,
         "sm": 50.0,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 53.6
+        "final": 52.2
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 65/100 (daily 59 · 1h momo 60 · MS 1h:bullish/BOS_UP · 15m:neutral). Current $5.84 (-2.28% 24h).",
+      "risk_flag": "Auto-generated 22:40. TA 65/100 (daily 59 · 1h momo 59 · MS 1h:bullish/BOS_UP · 15m:neutral). Current $5.84 (-0.78% 24h).",
       "invalidation_note": "Not entered"
     },
     {
@@ -231,7 +307,7 @@
       "direction": null,
       "score": 54,
       "action": "HOLD",
-      "regime": "TRENDING_DOWN_VOLATILE",
+      "regime": "RANGING",
       "size_pct": 0,
       "entry_low": null,
       "entry_high": null,
@@ -246,15 +322,15 @@
         "sentiment": 38,
         "momentum": 52,
         "onchain_debug": {
-          "momentum": 52.1,
+          "momentum": 52.5,
           "cvd": 90,
-          "cvd_ratio": 0.295,
+          "cvd_ratio": 0.29,
           "sm": 50.0,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 60.4
+          "final": 60.5
         }
       },
       "momentum_score": 52,
@@ -274,7 +350,7 @@
         }
       },
       "levels": null,
-      "fib_position": 0.5312499999999994,
+      "fib_position": 0.5329861111111114,
       "entry_quality": null,
       "layers": {
         "smart_money": {
@@ -288,10 +364,10 @@
         },
         "cvd": {
           "read": "flat_spot_accum",
-          "ratio_4h": 0.295,
-          "px_4h": 0.42,
-          "oi_4h": 0.35,
-          "oi_24h": -4.62
+          "ratio_4h": 0.29,
+          "px_4h": 0.49,
+          "oi_4h": 0.3,
+          "oi_24h": -4.15
         },
         "funding_h": 0.00125,
         "flush": {
@@ -312,21 +388,21 @@
         "agree": 0,
         "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD flat_spot_accum (+0.29, OI4h 0.35%) · Flush 15 low · Pump 20 low · fund +0.0013%/h"
+        "note": "SM neutral (+0.00, $0M) · CVD flat_spot_accum (+0.29, OI4h 0.3%) · Flush 15 low · Pump 20 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 52.1,
+        "momentum": 52.5,
         "cvd": 90,
-        "cvd_ratio": 0.295,
+        "cvd_ratio": 0.29,
         "sm": 50.0,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 60.4
+        "final": 60.5
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 55/100 (daily 59 · 1h momo 52 · MS 1h:neutral · 15m:neutral). Current $0.28 (+0.46% 24h).",
+      "risk_flag": "Auto-generated 22:40. TA 55/100 (daily 59 · 1h momo 52 · MS 1h:neutral · 15m:neutral). Current $0.28 (+0.64% 24h).",
       "invalidation_note": "Not entered"
     },
     {
@@ -335,7 +411,7 @@
       "direction": null,
       "score": 51,
       "action": "HOLD",
-      "regime": "TRENDING_DOWN_VOLATILE",
+      "regime": "RANGING",
       "size_pct": 0,
       "entry_low": null,
       "entry_high": null,
@@ -343,22 +419,22 @@
       "tp1": null,
       "tp2": null,
       "sources": {
-        "onchain": 58,
-        "ta": 51,
-        "technical": 51,
+        "onchain": 59,
+        "ta": 48,
+        "technical": 48,
         "news": 50,
         "sentiment": 38,
         "momentum": 51,
         "onchain_debug": {
-          "momentum": 48.2,
-          "cvd": 52.2,
-          "cvd_ratio": 0.011,
+          "momentum": 49.9,
+          "cvd": 53.9,
+          "cvd_ratio": 0.02,
           "sm": 84.0,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 58.7
+          "final": 59.5
         }
       },
       "momentum_score": 51,
@@ -371,31 +447,31 @@
           "score": 40
         },
         "15m": {
-          "trend": "neutral",
+          "trend": "bearish",
           "last_event": null,
           "last_event_price": null,
-          "score": 50
+          "score": 40
         }
       },
       "levels": null,
-      "fib_position": 0.29566997446773513,
+      "fib_position": 0.29494248236368625,
       "entry_quality": null,
       "layers": {
         "smart_money": {
-          "long_usd": 75677102.508,
-          "short_usd": 3656108.0169599997,
+          "long_usd": 75715049.052,
+          "short_usd": 3657970.29024,
           "n_long": 4,
           "n_short": 2,
           "net": 0.908,
-          "total_usd": 79333211,
+          "total_usd": 79373019,
           "verdict": "long"
         },
         "cvd": {
           "read": "neutral",
-          "ratio_4h": 0.011,
-          "px_4h": 0.51,
-          "oi_4h": -0.37,
-          "oi_24h": -5.72
+          "ratio_4h": 0.02,
+          "px_4h": 0.47,
+          "oi_4h": -0.25,
+          "oi_24h": 0.02
         },
         "funding_h": 0.00125,
         "flush": {
@@ -413,30 +489,129 @@
         "agree": 0,
         "confirms": [],
         "veto": null,
-        "note": "SM long (+0.91, $79M) · CVD neutral (+0.01, OI4h -0.37%) · Flush 0 low · Pump 10 low · fund +0.0013%/h"
+        "note": "SM long (+0.91, $79M) · CVD neutral (+0.02, OI4h -0.25%) · Flush 0 low · Pump 10 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 48.2,
-        "cvd": 52.2,
-        "cvd_ratio": 0.011,
+        "momentum": 49.9,
+        "cvd": 53.9,
+        "cvd_ratio": 0.02,
         "sm": 84.0,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 58.7
+        "final": 59.5
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 51/100 (daily 58 · 1h momo 51 · MS 1h:bearish · 15m:neutral). Current $47164.95 (-4.14% 24h).",
+      "risk_flag": "Auto-generated 22:40. TA 48/100 (daily 58 · 1h momo 51 · MS 1h:bearish · 15m:bearish). Current $47149.37 (-2.87% 24h).",
       "invalidation_note": "Not entered"
     },
     {
       "rank": 5,
+      "ticker": "SOL",
+      "direction": null,
+      "score": 50,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
+      "sources": {
+        "onchain": 54,
+        "ta": 51,
+        "technical": 51,
+        "news": 50,
+        "sentiment": 38,
+        "momentum": 46,
+        "onchain_debug": {
+          "momentum": 49.5,
+          "cvd": 80.5,
+          "cvd_ratio": 0.153,
+          "sm": 37.5,
+          "funding": 50.0,
+          "oi": 50,
+          "liq": 50,
+          "has_liq_data": null,
+          "final": 54.4
+        }
+      },
+      "momentum_score": 46,
+      "onchain_data_thin": false,
+      "market_structure": {
+        "1h": {
+          "trend": "neutral",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 50
+        },
+        "15m": {
+          "trend": "bearish",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 40
+        }
+      },
+      "levels": null,
+      "fib_position": 0.31955056179775276,
+      "entry_quality": null,
+      "layers": {
+        "smart_money": {
+          "long_usd": 0.0,
+          "short_usd": 952887.37765,
+          "n_long": 0,
+          "n_short": 1,
+          "net": -1.0,
+          "total_usd": 952887,
+          "verdict": "neutral"
+        },
+        "cvd": {
+          "read": "neutral",
+          "ratio_4h": 0.153,
+          "px_4h": -0.86,
+          "oi_4h": -1.27,
+          "oi_24h": -3.73
+        },
+        "funding_h": 0.00125,
+        "flush": {
+          "score": 0,
+          "level": "low",
+          "parts": {}
+        },
+        "pump": {
+          "score": 0,
+          "level": "low",
+          "parts": {}
+        },
+        "agree": 0,
+        "confirms": [],
+        "veto": null,
+        "note": "SM neutral (-1.00, $1M) · CVD neutral (+0.15, OI4h -1.27%) · Flush 0 low · Pump 0 low · fund +0.0013%/h"
+      },
+      "onchain_debug": {
+        "momentum": 49.5,
+        "cvd": 80.5,
+        "cvd_ratio": 0.153,
+        "sm": 37.5,
+        "funding": 50.0,
+        "oi": 50,
+        "liq": 50,
+        "has_liq_data": null,
+        "final": 54.4
+      },
+      "choch_override": false,
+      "risk_flag": "Auto-generated 22:40. TA 51/100 (daily 59 · 1h momo 46 · MS 1h:neutral · 15m:bearish). Current $59.11 (-3.85% 24h).",
+      "invalidation_note": "Not entered"
+    },
+    {
+      "rank": 6,
       "ticker": "ADA",
       "direction": null,
       "score": 50,
       "action": "HOLD",
-      "regime": "TRENDING_DOWN_VOLATILE",
+      "regime": "RANGING",
       "size_pct": 0,
       "entry_low": null,
       "entry_high": null,
@@ -449,20 +624,20 @@
         "technical": 52,
         "news": 50,
         "sentiment": 38,
-        "momentum": 53,
+        "momentum": 52,
         "onchain_debug": {
-          "momentum": 46.9,
-          "cvd": 74.1,
-          "cvd_ratio": 0.121,
+          "momentum": 49.2,
+          "cvd": 73.3,
+          "cvd_ratio": 0.117,
           "sm": 37.5,
-          "funding": 58.2,
+          "funding": 57.5,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 53.5
+          "final": 53.7
         }
       },
-      "momentum_score": 53,
+      "momentum_score": 52,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -484,21 +659,21 @@
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
-          "short_usd": 889350.0,
+          "short_usd": 892640.0,
           "n_long": 0,
           "n_short": 1,
           "net": -1.0,
-          "total_usd": 889350,
+          "total_usd": 892640,
           "verdict": "neutral"
         },
         "cvd": {
           "read": "spot_led_up",
-          "ratio_4h": 0.121,
-          "px_4h": 0.71,
-          "oi_4h": 0.54,
-          "oi_24h": -2.67
+          "ratio_4h": 0.117,
+          "px_4h": 0.55,
+          "oi_4h": 0.05,
+          "oi_24h": -2.58
         },
-        "funding_h": -0.0003924,
+        "funding_h": -0.00025448,
         "flush": {
           "score": 0,
           "level": "low",
@@ -514,234 +689,56 @@
         "agree": 0,
         "confirms": [],
         "veto": null,
-        "note": "SM neutral (-1.00, $1M) · CVD spot_led_up (+0.12, OI4h 0.54%) · Flush 0 low · Pump 10 low · fund -0.0004%/h"
+        "note": "SM neutral (-1.00, $1M) · CVD spot_led_up (+0.12, OI4h 0.05%) · Flush 0 low · Pump 10 low · fund -0.0003%/h"
       },
       "onchain_debug": {
-        "momentum": 46.9,
-        "cvd": 74.1,
-        "cvd_ratio": 0.121,
+        "momentum": 49.2,
+        "cvd": 73.3,
+        "cvd_ratio": 0.117,
         "sm": 37.5,
-        "funding": 58.2,
+        "funding": 57.5,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 53.5
+        "final": 53.7
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 52/100 (daily 60 · 1h momo 53 · MS 1h:bearish · 15m:neutral). Current $0.13 (-4.56% 24h).",
+      "risk_flag": "Auto-generated 22:40. TA 52/100 (daily 60 · 1h momo 52 · MS 1h:bearish · 15m:neutral). Current $0.13 (-2.89% 24h).",
       "invalidation_note": "Not entered"
     },
     {
-      "rank": 6,
-      "ticker": "SOL",
-      "direction": "short",
-      "score": 49,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 59.3997,
-      "entry_high": 59.475,
-      "sl": 60.1506,
-      "tp1": 58.9484,
-      "tp2": 58.0609,
-      "sources": {
-        "onchain": 51,
-        "ta": 51,
-        "technical": 51,
-        "news": 50,
-        "sentiment": 38,
-        "momentum": 48,
-        "onchain_debug": {
-          "momentum": 48.0,
-          "cvd": 79.5,
-          "cvd_ratio": 0.148,
-          "sm": 37.5,
-          "funding": 50.0,
-          "oi": 35,
-          "liq": 50,
-          "has_liq_data": null,
-          "final": 51.6
-        }
-      },
-      "momentum_score": 48,
-      "onchain_data_thin": false,
-      "market_structure": {
-        "1h": {
-          "trend": "neutral",
-          "last_event": null,
-          "last_event_price": null,
-          "score": 50
-        },
-        "15m": {
-          "trend": "bearish",
-          "last_event": null,
-          "last_event_price": null,
-          "score": 40
-        }
-      },
-      "levels": {
-        "rr": 0.69,
-        "atr_pct": 1.01,
-        "ema21_1h": 58.9522,
-        "supports": [
-          {
-            "price": 58.8307,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L",
-              "EMA21_1h"
-            ]
-          },
-          {
-            "price": 58.33,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 57.945,
-            "touches": 4.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 57.29,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 59.475,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 59.84,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 60.5998,
-            "touches": 3.5,
-            "labels": [
-              "Fib61.8",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 61.58,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.3271910112359551,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "extended",
-          "under_resistance",
-          "low_rr"
-        ],
-        "note": "R:R 0.7 · SL 1.2% pod swing1h_H · TP1 swing1h_H+ · ATR1h 1.01% · extended, under_resistance, low_rr"
-      },
-      "layers": {
-        "smart_money": {
-          "long_usd": 0.0,
-          "short_usd": 953440.9625,
-          "n_long": 0,
-          "n_short": 1,
-          "net": -1.0,
-          "total_usd": 953441,
-          "verdict": "neutral"
-        },
-        "cvd": {
-          "read": "neutral",
-          "ratio_4h": 0.148,
-          "px_4h": -0.5,
-          "oi_4h": -3.01,
-          "oi_24h": -4.96
-        },
-        "funding_h": 0.00125,
-        "flush": {
-          "score": 0,
-          "level": "low",
-          "parts": {}
-        },
-        "pump": {
-          "score": 0,
-          "level": "low",
-          "parts": {}
-        },
-        "agree": 1,
-        "confirms": [
-          "pump"
-        ],
-        "veto": null,
-        "note": "SM neutral (-1.00, $1M) · CVD neutral (+0.15, OI4h -3.01%) · Flush 0 low · Pump 0 low · fund +0.0013%/h · zgoda 1/3 [pump]"
-      },
-      "onchain_debug": {
-        "momentum": 48.0,
-        "cvd": 79.5,
-        "cvd_ratio": 0.148,
-        "sm": 37.5,
-        "funding": 50.0,
-        "oi": 35,
-        "liq": 50,
-        "has_liq_data": null,
-        "final": 51.6
-      },
-      "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 51/100 (daily 59 · 1h momo 48 · MS 1h:neutral · 15m:bearish). Current $59.28 (-4.74% 24h).",
-      "invalidation_note": "SL @ $60.1506 · R:R 0.7 · SL 1.2% pod swing1h_H · TP1 swing1h_H+ · ATR1h 1.01% · extended, under_resistance, low_rr"
-    },
-    {
       "rank": 7,
-      "ticker": "ETH",
-      "direction": "short",
-      "score": 48,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 1531.15,
-      "entry_high": 1536.64,
-      "sl": 1546.11,
-      "tp1": 1501.31,
-      "tp2": 1486.02,
+      "ticker": "DOGE",
+      "direction": null,
+      "score": 49,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
-        "onchain": 45,
-        "ta": 55,
-        "technical": 55,
+        "onchain": 43,
+        "ta": 59,
+        "technical": 59,
         "news": 50,
         "sentiment": 38,
-        "momentum": 54,
+        "momentum": 55,
         "onchain_debug": {
-          "momentum": 52.1,
-          "cvd": 42.7,
-          "cvd_ratio": -0.036,
-          "sm": 37.5,
+          "momentum": 54.5,
+          "cvd": 18.9,
+          "cvd_ratio": -0.155,
+          "sm": 50.0,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 45.5
+          "final": 43.1
         }
       },
-      "momentum_score": 54,
+      "momentum_score": 55,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -753,108 +750,29 @@
         "15m": {
           "trend": "bullish",
           "last_event": "BOS_UP",
-          "last_event_price": 1533.74,
+          "last_event_price": 0.04998,
           "score": 75
         }
       },
-      "levels": {
-        "rr": 2.67,
-        "atr_pct": 0.899,
-        "ema21_1h": 1514.53,
-        "supports": [
-          {
-            "price": 1513.3,
-            "touches": 4.0,
-            "labels": [
-              "swing1h_H",
-              "EMA21_1h",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 1498.31,
-            "touches": 5.5,
-            "labels": [
-              "swing1h_L",
-              "swingD_H",
-              "Fib50.0"
-            ]
-          },
-          {
-            "price": 1483.05,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 1459.19,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 1533.11,
-            "touches": 6.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L",
-              "swingD_L"
-            ]
-          },
-          {
-            "price": 1543.87,
-            "touches": 3.0,
-            "labels": [
-              "swingD_H",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 1559.43,
-            "touches": 2.5,
-            "labels": [
-              "swing1h_H",
-              "Fib38.2"
-            ]
-          },
-          {
-            "price": 1572.18,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.5543338150853481,
-      "entry_quality": {
-        "verdict": "wait",
-        "flags": [
-          "under_resistance"
-        ],
-        "note": "R:R 2.7 · SL 1.2% pod swing1h_H+ · TP1 swing1h_L+ · ATR1h 0.90% · under_resistance"
-      },
+      "levels": null,
+      "fib_position": 0.429683445770628,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
-          "short_usd": 23426.29086,
+          "short_usd": 0.0,
           "n_long": 0,
-          "n_short": 1,
-          "net": -1.0,
-          "total_usd": 23426,
+          "n_short": 0,
+          "net": 0.0,
+          "total_usd": 0,
           "verdict": "neutral"
         },
         "cvd": {
-          "read": "neutral",
-          "ratio_4h": -0.036,
-          "px_4h": 0.95,
-          "oi_4h": 1.53,
-          "oi_24h": -11.38
+          "read": "spot_distrib",
+          "ratio_4h": -0.155,
+          "px_4h": 1.22,
+          "oi_4h": 0.58,
+          "oi_24h": -10.15
         },
         "funding_h": 0.00125,
         "flush": {
@@ -869,61 +787,59 @@
           "level": "low",
           "parts": {}
         },
-        "agree": 1,
-        "confirms": [
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (-1.00, $0M) · CVD neutral (-0.04, OI4h 1.53%) · Flush 15 low · Pump 0 low · fund +0.0013%/h · zgoda 1/3 [pump]"
+        "note": "SM neutral (+0.00, $0M) · CVD spot_distrib (-0.16, OI4h 0.58%) · Flush 15 low · Pump 0 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 52.1,
-        "cvd": 42.7,
-        "cvd_ratio": -0.036,
-        "sm": 37.5,
+        "momentum": 54.5,
+        "cvd": 18.9,
+        "cvd_ratio": -0.155,
+        "sm": 50.0,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 45.5
+        "final": 43.1
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 55/100 (daily 54 · 1h momo 54 · MS 1h:bearish · 15m:bullish/BOS_UP). Current $1527.03 (-3.36% 24h).",
-      "invalidation_note": "SL @ $1546.11 · R:R 2.7 · SL 1.2% pod swing1h_H+ · TP1 swing1h_L+ · ATR1h 0.90% · under_resistance"
+      "risk_flag": "Auto-generated 22:40. TA 59/100 (daily 61 · 1h momo 55 · MS 1h:bearish · 15m:bullish/BOS_UP). Current $0.05 (-3.00% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 8,
-      "ticker": "LINK",
-      "direction": "short",
+      "ticker": "ETH",
+      "direction": null,
       "score": 48,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 7.7335,
-      "entry_high": 7.757,
-      "sl": 7.8382,
-      "tp1": 7.6825,
-      "tp2": 7.5646,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
-        "onchain": 52,
-        "ta": 48,
-        "technical": 48,
+        "onchain": 46,
+        "ta": 55,
+        "technical": 55,
         "news": 50,
         "sentiment": 38,
-        "momentum": 50,
+        "momentum": 54,
         "onchain_debug": {
-          "momentum": 49.8,
-          "cvd": 58.7,
-          "cvd_ratio": 0.044,
-          "sm": 50.0,
+          "momentum": 55.6,
+          "cvd": 43.8,
+          "cvd_ratio": -0.031,
+          "sm": 37.5,
           "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 52.1
+          "final": 46.4
         }
       },
-      "momentum_score": 50,
+      "momentum_score": 54,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -933,179 +849,95 @@
           "score": 40
         },
         "15m": {
-          "trend": "neutral",
+          "trend": "bullish",
           "last_event": null,
           "last_event_price": null,
-          "score": 50
+          "score": 60
         }
       },
-      "levels": {
-        "rr": 0.68,
-        "atr_pct": 0.936,
-        "ema21_1h": 7.6848,
-        "supports": [
-          {
-            "price": 7.6671,
-            "touches": 6.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L",
-              "EMA21_1h"
-            ]
-          },
-          {
-            "price": 7.603,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 7.5495,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 7.478,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 7.757,
-            "touches": 8.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H",
-              "swingD_H"
-            ]
-          },
-          {
-            "price": 7.8456,
-            "touches": 3.5,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H",
-              "Fib61.8"
-            ]
-          },
-          {
-            "price": 7.888,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 7.9624,
-            "touches": 5.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L",
-              "swingD_L"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.33543882978723416,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "extended",
-          "under_resistance",
-          "low_rr"
-        ],
-        "note": "R:R 0.7 · SL 1.2% pod swing1h_L+ · TP1 swing1h_H+ · ATR1h 0.94% · extended, under_resistance, low_rr"
-      },
+      "levels": null,
+      "fib_position": 0.552869028553572,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
-          "short_usd": 0.0,
+          "short_usd": 23340.55878,
           "n_long": 0,
-          "n_short": 0,
-          "net": 0.0,
-          "total_usd": 0,
+          "n_short": 1,
+          "net": -1.0,
+          "total_usd": 23341,
           "verdict": "neutral"
         },
         "cvd": {
           "read": "neutral",
-          "ratio_4h": 0.044,
-          "px_4h": 0.06,
-          "oi_4h": 0.62,
-          "oi_24h": -2.49
+          "ratio_4h": -0.031,
+          "px_4h": 0.81,
+          "oi_4h": 1.14,
+          "oi_24h": -10.29
         },
         "funding_h": 0.00125,
         "flush": {
           "score": 15,
           "level": "low",
           "parts": {
-            "compression": 15
+            "sfp_bear": 15
           }
         },
         "pump": {
-          "score": 10,
+          "score": 0,
           "level": "low",
-          "parts": {
-            "compression": 10
-          }
+          "parts": {}
         },
-        "agree": 1,
-        "confirms": [
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD neutral (+0.04, OI4h 0.62%) · Flush 15 low · Pump 10 low · fund +0.0013%/h · zgoda 1/3 [pump]"
+        "note": "SM neutral (-1.00, $0M) · CVD neutral (-0.03, OI4h 1.14%) · Flush 15 low · Pump 0 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 49.8,
-        "cvd": 58.7,
-        "cvd_ratio": 0.044,
-        "sm": 50.0,
+        "momentum": 55.6,
+        "cvd": 43.8,
+        "cvd_ratio": -0.031,
+        "sm": 37.5,
         "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 52.1
+        "final": 46.4
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 48/100 (daily 54 · 1h momo 50 · MS 1h:bearish · 15m:neutral). Current $7.72 (-4.51% 24h).",
-      "invalidation_note": "SL @ $7.8382 · R:R 0.7 · SL 1.2% pod swing1h_L+ · TP1 swing1h_H+ · ATR1h 0.94% · extended, under_resistance, low_rr"
+      "risk_flag": "Auto-generated 22:40. TA 55/100 (daily 60 · 1h momo 54 · MS 1h:bearish · 15m:bullish). Current $1526.28 (-2.08% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 9,
       "ticker": "SUI",
-      "direction": "short",
-      "score": 47,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 0.570982,
-      "entry_high": 0.5756,
-      "sl": 0.58017,
-      "tp1": 0.567403,
-      "tp2": 0.563625,
+      "direction": null,
+      "score": 48,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
-        "onchain": 46,
+        "onchain": 48,
         "ta": 52,
         "technical": 52,
         "news": 50,
         "sentiment": 38,
         "momentum": 52,
         "onchain_debug": {
-          "momentum": 49.5,
-          "cvd": 40.9,
-          "cvd_ratio": -0.046,
+          "momentum": 53.4,
+          "cvd": 45.3,
+          "cvd_ratio": -0.024,
           "sm": 37.5,
-          "funding": 61.6,
+          "funding": 63.6,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 46.2
+          "final": 48.4
         }
       },
       "momentum_score": 52,
@@ -1124,177 +956,102 @@
           "score": 40
         }
       },
-      "levels": {
-        "rr": 0.86,
-        "atr_pct": 1.094,
-        "ema21_1h": 0.56604,
-        "supports": [
-          {
-            "price": 0.56627,
-            "touches": 2.0,
-            "labels": [
-              "EMA21_1h",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.5625,
-            "touches": 4.0,
-            "labels": [
-              "swingD_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.554029,
-            "touches": 7.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 0.5476,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 0.5756,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.5827,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.590313,
-            "touches": 8.0,
-            "labels": [
-              "swing1h_H",
-              "swingD_L",
-              "swing1h_L",
-              "swingD_H"
-            ]
-          },
-          {
-            "price": 0.596836,
-            "touches": 3.5,
-            "labels": [
-              "Fib50.0",
-              "swing1h_H"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.3828805740645821,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "low_rr"
-        ],
-        "note": "R:R 0.9 · SL 1.2% pod swing1h_L+ · TP1 EMA21_1h+ · ATR1h 1.09% · low_rr"
-      },
+      "levels": null,
+      "fib_position": 0.3854433623782677,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
-          "short_usd": 235954.46875,
+          "short_usd": 237841.40625,
           "n_long": 0,
           "n_short": 1,
           "net": -1.0,
-          "total_usd": 235954,
+          "total_usd": 237841,
           "verdict": "neutral"
         },
         "cvd": {
           "read": "neutral",
-          "ratio_4h": -0.046,
-          "px_4h": 0.05,
-          "oi_4h": 1.54,
-          "oi_24h": 2.65
+          "ratio_4h": -0.024,
+          "px_4h": -0.02,
+          "oi_4h": 1.17,
+          "oi_24h": 3.81
         },
-        "funding_h": -0.00106475,
+        "funding_h": -0.00146662,
         "flush": {
-          "score": 0,
+          "score": 20,
           "level": "low",
-          "parts": {}
+          "parts": {
+            "oi_divergence": 20
+          }
         },
         "pump": {
-          "score": 0,
+          "score": 25,
           "level": "low",
-          "parts": {}
+          "parts": {
+            "oi_build": 15,
+            "funding": 10
+          }
         },
-        "agree": 1,
-        "confirms": [
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (-1.00, $0M) · CVD neutral (-0.05, OI4h 1.54%) · Flush 0 low · Pump 0 low · fund -0.0011%/h · zgoda 1/3 [pump]"
+        "note": "SM neutral (-1.00, $0M) · CVD neutral (-0.02, OI4h 1.17%) · Flush 20 low · Pump 25 low · fund -0.0015%/h"
       },
       "onchain_debug": {
-        "momentum": 49.5,
-        "cvd": 40.9,
-        "cvd_ratio": -0.046,
+        "momentum": 53.4,
+        "cvd": 45.3,
+        "cvd_ratio": -0.024,
         "sm": 37.5,
-        "funding": 61.6,
+        "funding": 63.6,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 46.2
+        "final": 48.4
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 52/100 (daily 59 · 1h momo 52 · MS 1h:neutral · 15m:bearish). Current $0.57 (-3.68% 24h).",
-      "invalidation_note": "SL @ $0.58017 · R:R 0.9 · SL 1.2% pod swing1h_L+ · TP1 EMA21_1h+ · ATR1h 1.09% · low_rr"
+      "risk_flag": "Auto-generated 22:40. TA 52/100 (daily 59 · 1h momo 52 · MS 1h:neutral · 15m:bearish). Current $0.57 (-1.76% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 10,
-      "ticker": "BCH",
-      "direction": "short",
-      "score": 47,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 183.75,
-      "entry_high": 184.65,
-      "sl": 185.85,
-      "tp1": 182.1,
-      "tp2": 180.66,
+      "ticker": "LINK",
+      "direction": null,
+      "score": 48,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
-        "onchain": 45,
-        "ta": 54,
-        "technical": 54,
+        "onchain": 52,
+        "ta": 48,
+        "technical": 48,
         "news": 50,
         "sentiment": 38,
-        "momentum": 53,
+        "momentum": 49,
         "onchain_debug": {
-          "momentum": 47.7,
-          "cvd": 27.0,
-          "cvd_ratio": -0.115,
+          "momentum": 51.6,
+          "cvd": 59.7,
+          "cvd_ratio": 0.049,
           "sm": 50.0,
-          "funding": 61.7,
+          "funding": 50.0,
           "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 45.6
+          "final": 52.8
         }
       },
-      "momentum_score": 53,
+      "momentum_score": 49,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
-          "trend": "neutral",
+          "trend": "bearish",
           "last_event": null,
           "last_event_price": null,
-          "score": 50
+          "score": 40
         },
         "15m": {
           "trend": "neutral",
@@ -1303,85 +1060,9 @@
           "score": 50
         }
       },
-      "levels": {
-        "rr": 1.27,
-        "atr_pct": 0.983,
-        "ema21_1h": 181.57,
-        "supports": [
-          {
-            "price": 181.74,
-            "touches": 2.0,
-            "labels": [
-              "EMA21_1h",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 180.3,
-            "touches": 4.0,
-            "labels": [
-              "swingD_L",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 178.55,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 176.31,
-            "touches": 1.5,
-            "labels": [
-              "Fib61.8"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 184.65,
-            "touches": 3.5,
-            "labels": [
-              "swing1h_H",
-              "Fib50.0"
-            ]
-          },
-          {
-            "price": 186.8,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 188.8,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 190.49,
-            "touches": 4.5,
-            "labels": [
-              "swing1h_H",
-              "high7d",
-              "swingD_L"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.4794908062234792,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "under_resistance",
-          "low_rr"
-        ],
-        "note": "R:R 1.3 · SL 1.2% pod swing1h_H+ · TP1 EMA21_1h+ · ATR1h 0.98% · under_resistance, low_rr"
-      },
+      "levels": null,
+      "fib_position": 0.33277925531914904,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
@@ -1393,13 +1074,13 @@
           "verdict": "neutral"
         },
         "cvd": {
-          "read": "spot_distrib",
-          "ratio_4h": -0.115,
-          "px_4h": 0.33,
-          "oi_4h": -0.11,
-          "oi_24h": -6.5
+          "read": "neutral",
+          "ratio_4h": 0.049,
+          "px_4h": -0.16,
+          "oi_4h": -0.02,
+          "oi_24h": -0.94
         },
-        "funding_h": -0.00108851,
+        "funding_h": 0.00125,
         "flush": {
           "score": 15,
           "level": "low",
@@ -1414,62 +1095,163 @@
             "compression": 10
           }
         },
-        "agree": 2,
-        "confirms": [
-          "cvd",
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD spot_distrib (-0.11, OI4h -0.11%) · Flush 15 low · Pump 10 low · fund -0.0011%/h · zgoda 2/3 [cvd,pump]"
+        "note": "SM neutral (+0.00, $0M) · CVD neutral (+0.05, OI4h -0.02%) · Flush 15 low · Pump 10 low · fund +0.0013%/h"
       },
       "onchain_debug": {
-        "momentum": 47.7,
-        "cvd": 27.0,
-        "cvd_ratio": -0.115,
+        "momentum": 51.6,
+        "cvd": 59.7,
+        "cvd_ratio": 0.049,
         "sm": 50.0,
-        "funding": 61.7,
+        "funding": 50.0,
         "oi": 50,
         "liq": 50,
         "has_liq_data": null,
-        "final": 45.6
+        "final": 52.8
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 54/100 (daily 57 · 1h momo 53 · MS 1h:neutral · 15m:neutral). Current $183.20 (-3.33% 24h).",
-      "invalidation_note": "SL @ $185.85 · R:R 1.3 · SL 1.2% pod swing1h_H+ · TP1 EMA21_1h+ · ATR1h 0.98% · under_resistance, low_rr"
+      "risk_flag": "Auto-generated 22:40. TA 48/100 (daily 54 · 1h momo 49 · MS 1h:bearish · 15m:neutral). Current $7.71 (-3.14% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 11,
-      "ticker": "APT",
-      "direction": "short",
+      "ticker": "BCH",
+      "direction": null,
       "score": 47,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 0.346929,
-      "entry_high": 0.348533,
-      "sl": 0.351904,
-      "tp1": 0.342213,
-      "tp2": 0.339828,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
-        "onchain": 49,
+        "onchain": 45,
+        "ta": 54,
+        "technical": 54,
+        "news": 50,
+        "sentiment": 38,
+        "momentum": 51,
+        "onchain_debug": {
+          "momentum": 49.1,
+          "cvd": 23.5,
+          "cvd_ratio": -0.132,
+          "sm": 50.0,
+          "funding": 62.7,
+          "oi": 50,
+          "liq": 50,
+          "has_liq_data": null,
+          "final": 45.1
+        }
+      },
+      "momentum_score": 51,
+      "onchain_data_thin": false,
+      "market_structure": {
+        "1h": {
+          "trend": "neutral",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 50
+        },
+        "15m": {
+          "trend": "neutral",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 50
+        }
+      },
+      "levels": null,
+      "fib_position": 0.47383309759547393,
+      "entry_quality": null,
+      "layers": {
+        "smart_money": {
+          "long_usd": 0.0,
+          "short_usd": 0.0,
+          "n_long": 0,
+          "n_short": 0,
+          "net": 0.0,
+          "total_usd": 0,
+          "verdict": "neutral"
+        },
+        "cvd": {
+          "read": "spot_distrib",
+          "ratio_4h": -0.132,
+          "px_4h": 0.05,
+          "oi_4h": -0.39,
+          "oi_24h": -3.83
+        },
+        "funding_h": -0.00129639,
+        "flush": {
+          "score": 15,
+          "level": "low",
+          "parts": {
+            "compression": 15
+          }
+        },
+        "pump": {
+          "score": 20,
+          "level": "low",
+          "parts": {
+            "compression": 10,
+            "funding": 10
+          }
+        },
+        "agree": 0,
+        "confirms": [],
+        "veto": null,
+        "note": "SM neutral (+0.00, $0M) · CVD spot_distrib (-0.13, OI4h -0.39%) · Flush 15 low · Pump 20 low · fund -0.0013%/h"
+      },
+      "onchain_debug": {
+        "momentum": 49.1,
+        "cvd": 23.5,
+        "cvd_ratio": -0.132,
+        "sm": 50.0,
+        "funding": 62.7,
+        "oi": 50,
+        "liq": 50,
+        "has_liq_data": null,
+        "final": 45.1
+      },
+      "choch_override": false,
+      "risk_flag": "Auto-generated 22:40. TA 54/100 (daily 57 · 1h momo 51 · MS 1h:neutral · 15m:neutral). Current $182.80 (-2.25% 24h).",
+      "invalidation_note": "Not entered"
+    },
+    {
+      "rank": 12,
+      "ticker": "APT",
+      "direction": null,
+      "score": 45,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
+      "sources": {
+        "onchain": 46,
         "ta": 48,
         "technical": 48,
         "news": 50,
         "sentiment": 38,
-        "momentum": 50,
+        "momentum": 49,
         "onchain_debug": {
-          "momentum": 48.9,
-          "cvd": 46.8,
-          "cvd_ratio": -0.016,
+          "momentum": 50.8,
+          "cvd": 45.6,
+          "cvd_ratio": -0.022,
           "sm": 50.0,
-          "funding": 56.2,
-          "oi": 50,
+          "funding": 55.2,
+          "oi": 28,
           "liq": 50,
           "has_liq_data": null,
-          "final": 49.9
+          "final": 46.5
         }
       },
-      "momentum_score": 50,
+      "momentum_score": 49,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -1485,83 +1267,9 @@
           "score": 40
         }
       },
-      "levels": {
-        "rr": 1.32,
-        "atr_pct": 1.197,
-        "ema21_1h": 0.343633,
-        "supports": [
-          {
-            "price": 0.343633,
-            "touches": 1.0,
-            "labels": [
-              "EMA21_1h"
-            ]
-          },
-          {
-            "price": 0.34153,
-            "touches": 2.5,
-            "labels": [
-              "swing1h_L",
-              "Fib50.0"
-            ]
-          },
-          {
-            "price": 0.33915,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 0.3355,
-            "touches": 2.0,
-            "labels": [
-              "swingD_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 0.348533,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_H",
-              "swingD_L"
-            ]
-          },
-          {
-            "price": 0.3516,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.354377,
-            "touches": 1.5,
-            "labels": [
-              "Fib38.2"
-            ]
-          },
-          {
-            "price": 0.35635,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.5418583256669736,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "extended",
-          "low_rr"
-        ],
-        "note": "R:R 1.3 · SL 1.2% pod swing1h_H+ · TP1 swing1h_L+ · ATR1h 1.20% · extended, low_rr"
-      },
+      "levels": null,
+      "fib_position": 0.5400183992640294,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
@@ -1574,12 +1282,12 @@
         },
         "cvd": {
           "read": "neutral",
-          "ratio_4h": -0.016,
-          "px_4h": -0.43,
-          "oi_4h": -0.67,
-          "oi_24h": 5.12
+          "ratio_4h": -0.022,
+          "px_4h": -0.58,
+          "oi_4h": 3.24,
+          "oi_24h": 5.87
         },
-        "funding_h": 1.4560000000000001e-05,
+        "funding_h": 0.00021674000000000002,
         "flush": {
           "score": 20,
           "level": "low",
@@ -1594,416 +1302,59 @@
             "oi_build": 15
           }
         },
-        "agree": 1,
-        "confirms": [
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD neutral (-0.02, OI4h -0.67%) · Flush 20 low · Pump 15 low · fund +0.0000%/h · zgoda 1/3 [pump]"
+        "note": "SM neutral (+0.00, $0M) · CVD neutral (-0.02, OI4h 3.24%) · Flush 20 low · Pump 15 low · fund +0.0002%/h"
       },
       "onchain_debug": {
-        "momentum": 48.9,
-        "cvd": 46.8,
-        "cvd_ratio": -0.016,
+        "momentum": 50.8,
+        "cvd": 45.6,
+        "cvd_ratio": -0.022,
         "sm": 50.0,
-        "funding": 56.2,
-        "oi": 50,
+        "funding": 55.2,
+        "oi": 28,
         "liq": 50,
         "has_liq_data": null,
-        "final": 49.9
+        "final": 46.5
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 48/100 (daily 53 · 1h momo 50 · MS 1h:neutral · 15m:bearish). Current $0.35 (-4.02% 24h).",
-      "invalidation_note": "SL @ $0.351904 · R:R 1.3 · SL 1.2% pod swing1h_H+ · TP1 swing1h_L+ · ATR1h 1.20% · extended, low_rr"
-    },
-    {
-      "rank": 12,
-      "ticker": "LTC",
-      "direction": "short",
-      "score": 46,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.4,
-      "entry_low": 42.1133,
-      "entry_high": 42.615,
-      "sl": 42.8725,
-      "tp1": 41.4127,
-      "tp2": 41.1972,
-      "sources": {
-        "onchain": 43,
-        "ta": 52,
-        "technical": 52,
-        "news": 50,
-        "sentiment": 38,
-        "momentum": 46,
-        "onchain_debug": {
-          "momentum": 48.2,
-          "cvd": 25.2,
-          "cvd_ratio": -0.124,
-          "sm": 50.0,
-          "funding": 50.0,
-          "oi": 50,
-          "liq": 50,
-          "has_liq_data": null,
-          "final": 43.5
-        }
-      },
-      "momentum_score": 46,
-      "onchain_data_thin": false,
-      "market_structure": {
-        "1h": {
-          "trend": "bullish",
-          "last_event": null,
-          "last_event_price": null,
-          "score": 60
-        },
-        "15m": {
-          "trend": "bullish",
-          "last_event": null,
-          "last_event_price": null,
-          "score": 60
-        }
-      },
-      "levels": {
-        "rr": 1.87,
-        "atr_pct": 1.018,
-        "ema21_1h": 42.0876,
-        "supports": [
-          {
-            "price": 41.84,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 41.33,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 41.115,
-            "touches": 6.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 40.44,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 42.615,
-            "touches": 4.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 42.9869,
-            "touches": 4.5,
-            "labels": [
-              "swing1h_H",
-              "MA50D"
-            ]
-          },
-          {
-            "price": 43.735,
-            "touches": 4.0,
-            "labels": [
-              "swing1h_H",
-              "swingD_H"
-            ]
-          },
-          {
-            "price": 44.3864,
-            "touches": 5.5,
-            "labels": [
-              "swing1h_H",
-              "swingD_H",
-              "high7d"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.7635738831615122,
-      "entry_quality": {
-        "verdict": "ok",
-        "flags": [],
-        "note": "R:R 1.9 · SL 1.2% pod swing1h_L+ · TP1 swing1h_H · ATR1h 1.02%"
-      },
-      "layers": {
-        "smart_money": {
-          "long_usd": 0.0,
-          "short_usd": 0.0,
-          "n_long": 0,
-          "n_short": 0,
-          "net": 0.0,
-          "total_usd": 0,
-          "verdict": "neutral"
-        },
-        "cvd": {
-          "read": "spot_led_down",
-          "ratio_4h": -0.124,
-          "px_4h": -1.22,
-          "oi_4h": -1.6,
-          "oi_24h": -0.69
-        },
-        "funding_h": 0.00125,
-        "flush": {
-          "score": 0,
-          "level": "low",
-          "parts": {}
-        },
-        "pump": {
-          "score": 0,
-          "level": "low",
-          "parts": {}
-        },
-        "agree": 2,
-        "confirms": [
-          "cvd",
-          "pump"
-        ],
-        "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD spot_led_down (-0.12, OI4h -1.6%) · Flush 0 low · Pump 0 low · fund +0.0013%/h · zgoda 2/3 [cvd,pump]"
-      },
-      "onchain_debug": {
-        "momentum": 48.2,
-        "cvd": 25.2,
-        "cvd_ratio": -0.124,
-        "sm": 50.0,
-        "funding": 50.0,
-        "oi": 50,
-        "liq": 50,
-        "has_liq_data": null,
-        "final": 43.5
-      },
-      "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 52/100 (daily 49 · 1h momo 46 · MS 1h:bullish · 15m:bullish). Current $42.24 (-3.19% 24h).",
-      "invalidation_note": "SL @ $42.8725 · R:R 1.9 · SL 1.2% pod swing1h_L+ · TP1 swing1h_H · ATR1h 1.02%"
+      "risk_flag": "Auto-generated 22:40. TA 48/100 (daily 53 · 1h momo 49 · MS 1h:neutral · 15m:bearish). Current $0.35 (-2.62% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 13,
-      "ticker": "DOGE",
-      "direction": "short",
-      "score": 43,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.42,
-      "entry_low": 0.050061,
-      "entry_high": 0.050473,
-      "sl": 0.05087,
-      "tp1": 0.049218,
-      "tp2": 0.048647,
+      "ticker": "XRP",
+      "direction": null,
+      "score": 40,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
       "sources": {
         "onchain": 41,
-        "ta": 59,
-        "technical": 59,
-        "news": 50,
-        "sentiment": 38,
-        "momentum": 57,
-        "onchain_debug": {
-          "momentum": 51.7,
-          "cvd": 16.0,
-          "cvd_ratio": -0.17,
-          "sm": 50.0,
-          "funding": 50.0,
-          "oi": 50,
-          "liq": 50,
-          "has_liq_data": null,
-          "final": 41.8
-        }
-      },
-      "momentum_score": 57,
-      "onchain_data_thin": false,
-      "market_structure": {
-        "1h": {
-          "trend": "bearish",
-          "last_event": null,
-          "last_event_price": null,
-          "score": 40
-        },
-        "15m": {
-          "trend": "bullish",
-          "last_event": "BOS_UP",
-          "last_event_price": 0.04993,
-          "score": 75
-        }
-      },
-      "levels": {
-        "rr": 1.74,
-        "atr_pct": 0.912,
-        "ema21_1h": 0.049273,
-        "supports": [
-          {
-            "price": 0.049119,
-            "touches": 8.5,
-            "labels": [
-              "Fib61.8",
-              "swing1h_L",
-              "swingD_H",
-              "EMA21_1h"
-            ]
-          },
-          {
-            "price": 0.04855,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 0.04811,
-            "touches": 6.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 0.04746,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 0.050473,
-            "touches": 3.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.05077,
-            "touches": 2.0,
-            "labels": [
-              "swingD_L"
-            ]
-          },
-          {
-            "price": 0.051141,
-            "touches": 4.5,
-            "labels": [
-              "swingD_H",
-              "swing1h_H",
-              "Fib50.0"
-            ]
-          },
-          {
-            "price": 0.05221,
-            "touches": 2.0,
-            "labels": [
-              "swingD_L"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.4364296834457706,
-      "entry_quality": {
-        "verdict": "wait",
-        "flags": [
-          "extended"
-        ],
-        "note": "R:R 1.7 · SL 1.2% pod swing1h_H · TP1 Fib61.8+ · ATR1h 0.91% · extended"
-      },
-      "layers": {
-        "smart_money": {
-          "long_usd": 0.0,
-          "short_usd": 0.0,
-          "n_long": 0,
-          "n_short": 0,
-          "net": 0.0,
-          "total_usd": 0,
-          "verdict": "neutral"
-        },
-        "cvd": {
-          "read": "spot_distrib",
-          "ratio_4h": -0.17,
-          "px_4h": 1.57,
-          "oi_4h": 1.15,
-          "oi_24h": -12.42
-        },
-        "funding_h": 0.00125,
-        "flush": {
-          "score": 15,
-          "level": "low",
-          "parts": {
-            "sfp_bear": 15
-          }
-        },
-        "pump": {
-          "score": 0,
-          "level": "low",
-          "parts": {}
-        },
-        "agree": 2,
-        "confirms": [
-          "cvd",
-          "pump"
-        ],
-        "veto": null,
-        "note": "SM neutral (+0.00, $0M) · CVD spot_distrib (-0.17, OI4h 1.15%) · Flush 15 low · Pump 0 low · fund +0.0013%/h · zgoda 2/3 [cvd,pump]"
-      },
-      "onchain_debug": {
-        "momentum": 51.7,
-        "cvd": 16.0,
-        "cvd_ratio": -0.17,
-        "sm": 50.0,
-        "funding": 50.0,
-        "oi": 50,
-        "liq": 50,
-        "has_liq_data": null,
-        "final": 41.8
-      },
-      "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 59/100 (daily 61 · 1h momo 57 · MS 1h:bearish · 15m:bullish/BOS_UP). Current $0.05 (-4.51% 24h).",
-      "invalidation_note": "SL @ $0.05087 · R:R 1.7 · SL 1.2% pod swing1h_H · TP1 Fib61.8+ · ATR1h 0.91% · extended"
-    },
-    {
-      "rank": 14,
-      "ticker": "XRP",
-      "direction": "short",
-      "score": 39,
-      "action": "SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 0.66,
-      "entry_low": 0.773273,
-      "entry_high": 0.7823,
-      "sl": 0.78712,
-      "tp1": 0.767044,
-      "tp2": 0.761219,
-      "sources": {
-        "onchain": 38,
         "ta": 52,
         "technical": 52,
         "news": 50,
         "sentiment": 38,
-        "momentum": 53,
+        "momentum": 52,
         "onchain_debug": {
-          "momentum": 49.0,
+          "momentum": 52.2,
           "cvd": 10,
-          "cvd_ratio": -0.242,
+          "cvd_ratio": -0.235,
           "sm": 52.6,
-          "funding": 50.9,
-          "oi": 35,
+          "funding": 51.4,
+          "oi": 50,
           "liq": 50,
           "has_liq_data": null,
-          "final": 38.3
+          "final": 41.3
         }
       },
-      "momentum_score": 53,
+      "momentum_score": 52,
       "onchain_data_thin": false,
       "market_structure": {
         "1h": {
@@ -2019,104 +1370,27 @@
           "score": 50
         }
       },
-      "levels": {
-        "rr": 1.15,
-        "atr_pct": 0.801,
-        "ema21_1h": 0.767026,
-        "supports": [
-          {
-            "price": 0.765513,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L",
-              "EMA21_1h"
-            ]
-          },
-          {
-            "price": 0.7597,
-            "touches": 6.0,
-            "labels": [
-              "swing1h_H",
-              "swing1h_L",
-              "swingD_L"
-            ]
-          },
-          {
-            "price": 0.75084,
-            "touches": 5.0,
-            "labels": [
-              "swing1h_L",
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.7436,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          }
-        ],
-        "resistances": [
-          {
-            "price": 0.7823,
-            "touches": 2.0,
-            "labels": [
-              "swing1h_L"
-            ]
-          },
-          {
-            "price": 0.7863,
-            "touches": 1.0,
-            "labels": [
-              "swing1h_H"
-            ]
-          },
-          {
-            "price": 0.79384,
-            "touches": 5.0,
-            "labels": [
-              "swing1h_H",
-              "swingD_H"
-            ]
-          },
-          {
-            "price": 0.8024,
-            "touches": 6.5,
-            "labels": [
-              "swing1h_H",
-              "swingD_H",
-              "high7d"
-            ]
-          }
-        ]
-      },
-      "fib_position": 0.37943158511573377,
-      "entry_quality": {
-        "verdict": "skip",
-        "flags": [
-          "low_rr"
-        ],
-        "note": "R:R 1.2 · SL 1.2% pod swing1h_L · TP1 swing1h_L+ · ATR1h 0.80% · low_rr"
-      },
+      "levels": null,
+      "fib_position": 0.37884559038968635,
+      "entry_quality": null,
       "layers": {
         "smart_money": {
-          "long_usd": 2605033.50635,
-          "short_usd": 1714408.4,
+          "long_usd": 2607148.107322,
+          "short_usd": 1715800.048,
           "n_long": 1,
           "n_short": 2,
           "net": 0.206,
-          "total_usd": 4319442,
+          "total_usd": 4322948,
           "verdict": "neutral"
         },
         "cvd": {
           "read": "spot_distrib",
-          "ratio_4h": -0.242,
-          "px_4h": 0.41,
-          "oi_4h": -3.74,
-          "oi_24h": 3.77
+          "ratio_4h": -0.235,
+          "px_4h": 0.25,
+          "oi_4h": 1.45,
+          "oi_24h": 5.66
         },
-        "funding_h": 0.00106727,
+        "funding_h": 0.0009685799999999999,
         "flush": {
           "score": 35,
           "level": "elevated",
@@ -2132,59 +1406,155 @@
             "oi_build": 15
           }
         },
-        "agree": 2,
-        "confirms": [
-          "cvd",
-          "pump"
-        ],
+        "agree": 0,
+        "confirms": [],
         "veto": null,
-        "note": "SM neutral (+0.21, $4M) · CVD spot_distrib (-0.24, OI4h -3.74%) · Flush 35 elevated · Pump 15 low · fund +0.0011%/h · zgoda 2/3 [cvd,pump]"
+        "note": "SM neutral (+0.21, $4M) · CVD spot_distrib (-0.23, OI4h 1.45%) · Flush 35 elevated · Pump 15 low · fund +0.0010%/h"
       },
       "onchain_debug": {
-        "momentum": 49.0,
+        "momentum": 52.2,
         "cvd": 10,
-        "cvd_ratio": -0.242,
+        "cvd_ratio": -0.235,
         "sm": 52.6,
-        "funding": 50.9,
+        "funding": 51.4,
+        "oi": 50,
+        "liq": 50,
+        "has_liq_data": null,
+        "final": 41.3
+      },
+      "choch_override": false,
+      "risk_flag": "Auto-generated 22:40. TA 52/100 (daily 60 · 1h momo 52 · MS 1h:bearish · 15m:neutral). Current $0.78 (-1.16% 24h).",
+      "invalidation_note": "Not entered"
+    },
+    {
+      "rank": 14,
+      "ticker": "LTC",
+      "direction": null,
+      "score": 40,
+      "action": "HOLD",
+      "regime": "RANGING",
+      "size_pct": 0,
+      "entry_low": null,
+      "entry_high": null,
+      "sl": null,
+      "tp1": null,
+      "tp2": null,
+      "sources": {
+        "onchain": 41,
+        "ta": 51,
+        "technical": 51,
+        "news": 50,
+        "sentiment": 38,
+        "momentum": 45,
+        "onchain_debug": {
+          "momentum": 49.5,
+          "cvd": 24.4,
+          "cvd_ratio": -0.128,
+          "sm": 50.0,
+          "funding": 50.0,
+          "oi": 35,
+          "liq": 50,
+          "has_liq_data": null,
+          "final": 41.3
+        }
+      },
+      "momentum_score": 45,
+      "onchain_data_thin": false,
+      "market_structure": {
+        "1h": {
+          "trend": "bullish",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 60
+        },
+        "15m": {
+          "trend": "bullish",
+          "last_event": null,
+          "last_event_price": null,
+          "score": 60
+        }
+      },
+      "levels": null,
+      "fib_position": 0.7601374570446734,
+      "entry_quality": null,
+      "layers": {
+        "smart_money": {
+          "long_usd": 0.0,
+          "short_usd": 0.0,
+          "n_long": 0,
+          "n_short": 0,
+          "net": 0.0,
+          "total_usd": 0,
+          "verdict": "neutral"
+        },
+        "cvd": {
+          "read": "spot_led_down",
+          "ratio_4h": -0.128,
+          "px_4h": -1.43,
+          "oi_4h": -2.04,
+          "oi_24h": -1.28
+        },
+        "funding_h": 0.00125,
+        "flush": {
+          "score": 0,
+          "level": "low",
+          "parts": {}
+        },
+        "pump": {
+          "score": 0,
+          "level": "low",
+          "parts": {}
+        },
+        "agree": 0,
+        "confirms": [],
+        "veto": null,
+        "note": "SM neutral (+0.00, $0M) · CVD spot_led_down (-0.13, OI4h -2.04%) · Flush 0 low · Pump 0 low · fund +0.0013%/h"
+      },
+      "onchain_debug": {
+        "momentum": 49.5,
+        "cvd": 24.4,
+        "cvd_ratio": -0.128,
+        "sm": 50.0,
+        "funding": 50.0,
         "oi": 35,
         "liq": 50,
         "has_liq_data": null,
-        "final": 38.3
+        "final": 41.3
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 52/100 (daily 60 · 1h momo 53 · MS 1h:bearish · 15m:neutral). Current $0.78 (-2.78% 24h).",
-      "invalidation_note": "SL @ $0.78712 · R:R 1.2 · SL 1.2% pod swing1h_L · TP1 swing1h_L+ · ATR1h 0.80% · low_rr"
+      "risk_flag": "Auto-generated 22:40. TA 51/100 (daily 49 · 1h momo 45 · MS 1h:bullish · 15m:bullish). Current $42.19 (-2.25% 24h).",
+      "invalidation_note": "Not entered"
     },
     {
       "rank": 15,
       "ticker": "NEAR",
       "direction": "short",
       "score": 33,
-      "action": "STRONG_SELL",
-      "regime": "TRENDING_DOWN_VOLATILE",
-      "size_pct": 1.0,
-      "entry_low": 2.2133,
-      "entry_high": 2.2755,
+      "action": "SELL",
+      "regime": "RANGING",
+      "size_pct": 0.26,
+      "entry_low": 2.2143,
+      "entry_high": 2.2765,
       "sl": 2.3176,
       "tp1": 2.1623,
       "tp2": 2.1353,
       "sources": {
-        "onchain": 37,
+        "onchain": 38,
         "ta": 38,
         "technical": 38,
         "news": 50,
         "sentiment": 38,
         "momentum": 54,
         "onchain_debug": {
-          "momentum": 41.8,
-          "cvd": 27.6,
-          "cvd_ratio": -0.112,
+          "momentum": 44.2,
+          "cvd": 28.8,
+          "cvd_ratio": -0.106,
           "sm": 37.5,
           "funding": 50.0,
           "oi": 35,
           "liq": 50,
           "has_liq_data": null,
-          "final": 37.4
+          "final": 38.2
         }
       },
       "momentum_score": 54,
@@ -2204,9 +1574,9 @@
         }
       },
       "levels": {
-        "rr": 1.12,
-        "atr_pct": 1.496,
-        "ema21_1h": 2.179,
+        "rr": 1.15,
+        "atr_pct": 1.495,
+        "ema21_1h": 2.1791,
         "supports": [
           {
             "price": 2.193,
@@ -2216,7 +1586,7 @@
             ]
           },
           {
-            "price": 2.179,
+            "price": 2.1791,
             "touches": 1.0,
             "labels": [
               "EMA21_1h"
@@ -2271,30 +1641,30 @@
           }
         ]
       },
-      "fib_position": 0.12369109947643983,
+      "fib_position": 0.12434554973821986,
       "entry_quality": {
         "verdict": "skip",
         "flags": [
           "low_rr"
         ],
-        "note": "R:R 1.1 · SL 3.3% pod swing1h_L · TP1 swing1h_H · ATR1h 1.50% · low_rr"
+        "note": "R:R 1.2 · SL 3.2% pod swing1h_L · TP1 swing1h_H · ATR1h 1.50% · low_rr"
       },
       "layers": {
         "smart_money": {
           "long_usd": 0.0,
-          "short_usd": 350.221956,
+          "short_usd": 352.66266,
           "n_long": 0,
           "n_short": 1,
           "net": -1.0,
-          "total_usd": 350,
+          "total_usd": 353,
           "verdict": "neutral"
         },
         "cvd": {
           "read": "spot_distrib",
-          "ratio_4h": -0.112,
-          "px_4h": 0.27,
-          "oi_4h": -3.39,
-          "oi_24h": -15.39
+          "ratio_4h": -0.106,
+          "px_4h": 0.32,
+          "oi_4h": -3.82,
+          "oi_24h": -11.76
         },
         "funding_h": 0.00125,
         "flush": {
@@ -2313,30 +1683,32 @@
           "pump"
         ],
         "veto": null,
-        "note": "SM neutral (-1.00, $0M) · CVD spot_distrib (-0.11, OI4h -3.39%) · Flush 0 low · Pump 0 low · fund +0.0013%/h · zgoda 2/3 [cvd,pump]"
+        "note": "SM neutral (-1.00, $0M) · CVD spot_distrib (-0.11, OI4h -3.82%) · Flush 0 low · Pump 0 low · fund +0.0013%/h · zgoda 2/3 [cvd,pump]"
       },
       "onchain_debug": {
-        "momentum": 41.8,
-        "cvd": 27.6,
-        "cvd_ratio": -0.112,
+        "momentum": 44.2,
+        "cvd": 28.8,
+        "cvd_ratio": -0.106,
         "sm": 37.5,
         "funding": 50.0,
         "oi": 35,
         "liq": 50,
         "has_liq_data": null,
-        "final": 37.4
+        "final": 38.2
       },
       "choch_override": false,
-      "risk_flag": "Auto-generated 22:27. TA 38/100 (daily 42 · 1h momo 54 · MS 1h:neutral · 15m:bearish/CHOCH_BEAR). Current $2.22 (-3.35% 24h).",
-      "invalidation_note": "SL @ $2.3176 · R:R 1.1 · SL 3.3% pod swing1h_L · TP1 swing1h_H · ATR1h 1.50% · low_rr"
+      "risk_flag": "Auto-generated 22:40. TA 38/100 (daily 42 · 1h momo 54 · MS 1h:neutral · 15m:bearish/CHOCH_BEAR). Current $2.22 (-2.20% 24h).",
+      "invalidation_note": "SL @ $2.3176 · R:R 1.2 · SL 3.2% pod swing1h_L · TP1 swing1h_H · ATR1h 1.50% · low_rr"
     }
   ],
-  "aggregate_long_risk_pct": 0,
-  "aggregate_short_risk_pct": 4.9,
+  "aggregate_long_risk_pct": 0.3,
+  "aggregate_short_risk_pct": 0.3,
   "correlation_warnings": [
     "Auto-fusion nie zawiera qualitative context (news, catalysts). Traktuj jako baseline — Claude fusion daje szerszy context."
   ],
-  "short_blocked_by_regime": [],
+  "short_blocked_by_regime": [
+    "Regime RANGING — shorty bez CHoCH override dozwolone tylko w TRENDING_DOWN/CRASH. Token ze świeżym bearish CHoCH na 1h omija ten gate (patrz choch_override w decyzji)."
+  ],
   "catalyst_calendar_this_week": [
     "Pt 01.01: US NFP (Non-Farm Payrolls) — jobs report 14:30 PL — TIER-1 ⚠ (data approx)",
     "Czw 07.01: US Initial Jobless Claims 14:30 PL — tier-2",
@@ -2440,7 +1812,7 @@
     "age_days": 0
   },
   "crypto_picks_history": {
-    "generated_at": "2026-12-23T22:26:09+00:00",
+    "generated_at": "2026-12-23T22:36:08+00:00",
     "horizon_days": 7,
     "screener_v2_since": "2026-10-07",
     "note": "Główna miara to zwrot po 7 dniach od ceny z momentu picka. Hit rate = dotknięty cel oddalony o ≥3.0% od wejścia, sprawdzany na świecach 1h od godziny picka (od 30.10.2026); bliższe cele i 'expired_up' nie liczą się jako trafienie. Gdy cel i invalidation padną w tej samej świecy, liczone jako invalidated.",
@@ -3487,8 +2859,8 @@
     ]
   },
   "pump_radar": {
-    "generated_at": "2026-12-23T22:26:20.570151+00:00",
-    "universe_n": 36,
+    "generated_at": "2026-12-23T22:36:18.169358+00:00",
+    "universe_n": 37,
     "top": [],
     "near": [
       {
@@ -3502,14 +2874,14 @@
           "funding": 35
         },
         "tags": [],
-        "price": 0.1889,
-        "r24": 5.76,
-        "px_1h": 3.45,
-        "oi_1h": -13.2,
+        "price": 0.1895,
+        "r24": 6.1,
+        "px_1h": 4.01,
+        "oi_1h": -16.1,
         "oi_4h": null,
-        "funding_8h": -5.9368,
-        "vol24": 13504362,
-        "oi_usd": 1090637,
+        "funding_8h": -5.776,
+        "vol24": 13519085,
+        "oi_usd": 1051215,
         "whale_net_1h": 0,
         "whale_wallets": 0
       },
@@ -3527,14 +2899,14 @@
         "tags": [
           "late"
         ],
-        "price": 0.18832,
-        "r24": 1.8,
-        "px_1h": 6.31,
-        "oi_1h": -69.1,
+        "price": 0.18736,
+        "r24": 1.28,
+        "px_1h": 5.79,
+        "oi_1h": -67.6,
         "oi_4h": null,
         "funding_8h": -4.0,
-        "vol24": 15475064,
-        "oi_usd": 4902334,
+        "vol24": 15573866,
+        "oi_usd": 5141052,
         "whale_net_1h": 0,
         "whale_wallets": 0
       }
@@ -3557,9 +2929,9 @@
         "n_1h": 436,
         "hit_1h": 22.5,
         "avg_1h": 0.1,
-        "n_4h": 433,
+        "n_4h": 434,
         "hit_4h": 24.0,
-        "avg_4h": 0.28,
+        "avg_4h": 0.27,
         "avg_24h": -0.96,
         "avg_max": 14.03
       },
@@ -3769,18 +3141,16 @@
         "notices": "pauza po 403 (Cloudflare blokuje IP centrów danych)"
       },
       "binance": {
-        "binance_spot": "ok 804",
-        "binance_futures": "pauza po blokadzie",
-        "coingecko_futures": "ok 773",
+        "markets": "co 15 min (następny później)",
         "binance_cms": "ok (0 świeżych)"
       }
     },
     "errors": [],
-    "elapsed_s": 10.6,
+    "elapsed_s": 7.9,
     "hit_def": "+2.0% w 1h / +3.0% w 4h"
   },
   "correlation_matrix": {
-    "generated_at": "2026-12-23T22:26:30.066978+00:00",
+    "generated_at": "2026-12-23T22:36:24.916879+00:00",
     "7d": {
       "assets": [
         "BTC",
@@ -4763,7 +4133,7 @@
     }
   },
   "market_predictions": {
-    "generated_at": "2026-12-23T22:26:33.773063+00:00",
+    "generated_at": "2026-12-23T22:36:25.928789+00:00",
     "current": {
       "BTC": {
         "direction": "UP",
@@ -4771,28 +4141,28 @@
         "up_pct": 52,
         "down_pct": 48,
         "interval": "5m",
-        "market_question": "Bitcoin Up or Down - December 23, 5:25PM-5:30PM ET",
-        "slug": "btc-updown-5m-1798064700",
+        "market_question": "Bitcoin Up or Down - December 23, 5:35PM-5:40PM ET",
+        "slug": "btc-updown-5m-1798065300",
         "source": "slug",
-        "price_at_snapshot": 47164.95,
-        "snapshot_time": "2026-12-23T22:26:33.183955+00:00",
+        "price_at_snapshot": 47149.37,
+        "snapshot_time": "2026-12-23T22:36:25.503342+00:00",
         "active": false,
-        "live_price": 47164.95,
+        "live_price": 47149.37,
         "live_change_pct": 0.0
       },
       "ETH": {
         "direction": "DOWN",
-        "pct": 62,
-        "up_pct": 38,
-        "down_pct": 62,
+        "pct": 58,
+        "up_pct": 42,
+        "down_pct": 58,
         "interval": "5m",
-        "market_question": "Ethereum Up or Down - December 23, 5:25PM-5:30PM ET",
-        "slug": "eth-updown-5m-1798064700",
+        "market_question": "Ethereum Up or Down - December 23, 5:35PM-5:40PM ET",
+        "slug": "eth-updown-5m-1798065300",
         "source": "slug",
-        "price_at_snapshot": 1527.03,
-        "snapshot_time": "2026-12-23T22:26:33.772866+00:00",
+        "price_at_snapshot": 1526.28,
+        "snapshot_time": "2026-12-23T22:36:25.928650+00:00",
         "active": true,
-        "live_price": 1527.03,
+        "live_price": 1526.28,
         "live_change_pct": 0.0
       }
     },
@@ -8418,16 +7788,16 @@
   },
   "macro_context": null,
   "fetch_errors": [
-    "macro.stooq.^IXIC: ValueError: stooq ^ndq: 0 wierszy",
+    "macro.stooq.^IXIC: URLError: <urlopen error timed out>",
     "macro.NQ: HTTPError: HTTP Error 429: Too Many Requests",
-    "macro.stooq.^GSPC: ValueError: stooq ^spx: 0 wierszy",
+    "macro.stooq.^GSPC: URLError: <urlopen error timed out>",
     "macro.SPX: HTTPError: HTTP Error 429: Too Many Requests",
-    "macro.stooq.DX-Y.NYB: ValueError: stooq dx.f: 0 wierszy",
+    "macro.stooq.DX-Y.NYB: URLError: <urlopen error timed out>",
     "macro.DXY: HTTPError: HTTP Error 429: Too Many Requests",
-    "macro.stooq.^TNX: ValueError: stooq 10yusy.b: 0 wierszy",
+    "macro.stooq.^TNX: URLError: <urlopen error timed out>",
     "macro.US10Y: HTTPError: HTTP Error 429: Too Many Requests",
-    "macro.stooq.GC=F: ValueError: stooq xauusd: 0 wierszy",
+    "macro.stooq.GC=F: URLError: <urlopen error timed out>",
     "macro.GOLD: HTTPError: HTTP Error 429: Too Many Requests"
   ],
-  "conclusion": "Regime TRENDING_DOWN_VOLATILE. Long risk 0.0% · Short risk 4.9% capital. Top pick: DOT score 60 (HOLD)."
+  "conclusion": "Regime RANGING. Long risk 0.3% · Short risk 0.3% capital. Top pick: DOT score 60 (BUY)."
 }
