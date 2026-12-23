@@ -173,15 +173,18 @@ def manage_own_candle(state, coin, candle, daily):
     still = []
     closed = []
     for pos in list(state["open_positions"]):
-        if pos["coin"] != coin:
+        if pos.get("coin") != coin:
             still.append(pos)
             continue
-        entry_ms = parse_iso(pos["entry_time"]) or 0
+        entry_ms = parse_iso(pos.get("entry_time") or "") or 0
         # Wejście = close świecy sygnału; zarządzanie od następnej świecy (T > entry).
         if T <= entry_ms:
             still.append(pos)
             continue
         side = pos["side"]
+        if pos.get("sl") is None or pos.get("tp") is None:
+            still.append(pos)
+            continue
         sl, tp = float(pos["sl"]), float(pos["tp"])
         if hit_stop(side, h, l, sl):
             closed.append(_close_own(state, pos, stop_fill(side, o, sl), "SL", T))
@@ -313,7 +316,7 @@ def run_paper_trader(state: dict, candles: dict, now_iso: str) -> dict:
     # marks
     unreal = 0.0
     for pos in state["open_positions"]:
-        rows = series.get(pos["coin"]) or []
+        rows = series.get(pos.get("coin")) or []
         if rows:
             pos["mark"] = rows[-1][4]
         sgn = 1.0 if pos["side"] == "long" else -1.0

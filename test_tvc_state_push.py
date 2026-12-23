@@ -426,6 +426,53 @@ def test_pull_keep_preserves_foreign_gist_files(tmp: Path):
     ok("pull-keep: równoległy zapis botów i autopilota nie cofa cudzych plików")
 
 
+def test_push_log_does_not_rewrite_trading_state(tmp: Path):
+    bare = tmp / "gist.git"
+    init_bare(bare)
+    db = make_db(2)
+    paper = b'{"open_positions":[],"equity":10000}\n'
+    files = {
+        "paper_trades.db": db,
+        "paper_trader_state.json": paper,
+        "northstar_state.json": b'{"signals":[]}\n',
+        "northstar_live_signals.csv": b"signal_id,symbol\nseed,AAA\n",
+        "paper_trader_trades.csv": b"id,source\n",
+    }
+    files["STATE_VERSION.json"] = manifest_for(files, 2)
+    seed(bare, files)
+    work = tmp / "w"
+    work.mkdir()
+    state = tmp / "state"
+    if run_state(["pull", "--state-dir", str(state)], work, bare).returncode:
+        fail("pull przed push-log")
+        return
+    (work / "paper_trader_state.json").write_text('{"tampered":true}\n', encoding="utf-8")
+    log = tmp / "paper_northstar_last_error.log"
+    log.write_text("RuntimeError: synthetic\ntraceback follows\n", encoding="utf-8")
+    pushed = run_state(
+        ["push-log", "--state-dir", str(state), "--log-file", str(log)],
+        work, bare, extra={"TVC_STATE_ACTIVE": "1"},
+    )
+    if pushed.returncode:
+        fail(f"push-log: {pushed.stdout}\n{pushed.stderr}")
+        return
+    if "paper_trader_state.json" in pushed.stdout and "tampered" in pushed.stdout:
+        fail("push-log wypisał stan")
+        return
+    chk = tmp / "chk"
+    git(["clone", "-q", bare.as_uri(), str(chk)], tmp)
+    if (chk / "paper_trader_state.json").read_bytes() != paper:
+        fail("push-log nadpisał paper_trader_state.json")
+        return
+    if positions(chk / "paper_trades.db") != 2:
+        fail("push-log ruszył paper_trades.db")
+        return
+    if b"synthetic" not in (chk / "paper_northstar_last_error.log").read_bytes():
+        fail("push-log nie zapisał pliku diagnostycznego")
+        return
+    ok("push-log dopisuje tylko diagnostykę i nie rusza ksiąg")
+
+
 def test_active_squash_and_rotate(tmp: Path):
     bare = tmp / "gist.git"
     init_bare(bare)
@@ -528,6 +575,7 @@ def main() -> int:
             ("size", test_size_rejection_does_not_rewrite),
             ("secret", test_secret_in_log_retries_without_log),
             ("keep", test_pull_keep_preserves_foreign_gist_files),
+            ("diag", test_push_log_does_not_rewrite_trading_state),
             ("squash", test_active_squash_and_rotate),
         ):
             sub = base / name

@@ -86,15 +86,20 @@ def manage_bar(state, pos, bar, candle):
     t, o, h, l, c, T = candle
     events = []
     side = pos["side"]
-    if hit_stop(side, h, l, float(pos["sl"])):
-        px = stop_fill(side, o, float(pos["sl"]))
+    sl = pos.get("sl")
+    if sl is None:
+        pos["mark"] = c
+        return events, pos
+    if hit_stop(side, h, l, float(sl)):
+        px = stop_fill(side, o, float(sl))
         reason = "breakeven" if pos.get("tp1_done") else "SL"
         events.append(_close_qty(state, pos, pos["remaining"], px, reason, T))
         pos["remaining"] = 0
         return events, None
-    if not pos.get("tp1_done") and hit_target(side, h, l, float(pos["tp1"])):
+    tp1 = pos.get("tp1")
+    if tp1 is not None and not pos.get("tp1_done") and hit_target(side, h, l, float(tp1)):
         half = pos["remaining"] * 0.5
-        events.append(_close_qty(state, pos, half, float(pos["tp1"]), "TP1 half", T))
+        events.append(_close_qty(state, pos, half, float(tp1), "TP1 half", T))
         pos["remaining"] = pos["remaining"] - half
         pos["tp1_done"] = True
         pos["sl"] = pos["entry"]  # breakeven
@@ -152,7 +157,7 @@ def run_northstar(state: dict, market: dict, universe: list[tuple[str, str]], no
             # manage opens for this coin+tf
             kept = []
             for pos in state["open_positions"]:
-                if pos["coin"] != coin or pos.get("tf") != tf:
+                if pos.get("coin") != coin or pos.get("tf") != tf:
                     kept.append(pos)
                     continue
                 entry_ms = parse_iso(pos["entry_time"]) or 0

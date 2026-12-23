@@ -22,7 +22,7 @@ from bots.paper_trader import manage_own_candle, maybe_enter, run_paper_trader
 from bots.run_cycle import run as run_cycle
 from bots.shadow import ingest_signals, manage_shadow
 from bots.signal_csv import LIVE_SIGNAL_FIELDS, load_signal_csv
-from bots.state_io import load_northstar, save_books
+from bots.state_io import load_northstar, load_paper, save_books
 
 FAILS: list[str] = []
 
@@ -267,6 +267,7 @@ def test_dry_run_cycle():
         ns_m[(coin, "4h")] = synth_trend(420, 100, 0.05)
         ns_m[(coin, "1D")] = synth_trend(420, 100, 0.08, step=86_400_000)
     os.environ.pop("TVC_BOTS_JOURNAL_GIST_ID", None)
+    os.environ.pop("TVC_BOTS_SKIP_JOURNAL", None)
     os.environ["TVC_BOTS_JOURNAL_DRY_RUN"] = "1"
     os.environ["TVC_BOTS_WRITE_JOURNAL"] = "1"
     os.environ["TVC_BOTS_JOURNAL_OUT"] = str(tmp / "bots_journal.dry-run.json")
@@ -493,7 +494,115 @@ def test_short_schema_and_dedupe():
     if "group: tvc-fusion" not in auto:
         fail("autopilot zgubił grupę tvc-fusion")
         return
+    if "push-log" not in yml or "paper_northstar_last_error.log" not in yml:
+        fail("workflow nie zapisuje prywatnej diagnostyki awarii")
+        return
+    if "if: failure()" not in yml:
+        fail("diagnostyka awarii nie jest podpięta pod failure()")
+        return
     ok("krótki schemat + dedupe świecy + zapis bez utraty kolumn")
+
+
+def _markets_for_cycle():
+    paper_m = {
+        ("BTC", "4h"): synth_trend(80, 40000, 10),
+        ("ETH", "4h"): synth_trend(80, 2000, 1),
+        ("BTC", "1D"): synth_trend(80, 40000, 20, step=86_400_000),
+        ("ETH", "1D"): synth_trend(80, 2000, 2, step=86_400_000),
+    }
+    ns_m = {}
+    for coin in ["BTC", "ETH", "SOL", "SUI", "DOGE", "XRP", "HYPE", "BNB", "LINK", "AAVE", "INJ"]:
+        ns_m[(coin, "4h")] = synth_trend(420, 100, 0.05)
+        ns_m[(coin, "1D")] = synth_trend(420, 100, 0.08, step=86_400_000)
+    return paper_m, ns_m
+
+
+def test_seeded_books_survive_alias_schema_and_bad_timestamps():
+    tmp = Path(tempfile.mkdtemp(prefix="tvc-bots-seed-"))
+    paper = pt_default()
+    paper["open_positions"] = [{
+        "signal_id": "OWN-SEED",
+        "symbol": "BTC-USD",
+        "side": "long",
+        "entry": 40000,
+        "stop_loss": 39000,
+        "take_profit": 42000,
+        "size": 0.01,
+        "entry_time": "2023-11-20T00:00:00Z",
+    }]
+    (tmp / "paper_trader_state.json").write_text(json.dumps(paper), encoding="utf-8")
+    row = {k: "" for k in LIVE_SIGNAL_FIELDS}
+    row.update({
+        "signal_id": "northstar-live-BTC-4h-20231120T000000Z",
+        "symbol": "BTC",
+        "side": "long",
+        "timeframe": "4h",
+        "issued_at_utc": "2023-11-20T04:00:00Z",
+        "entry": "100",
+        "stop_loss": "95",
+        "take_profit": "tp1=110; tp2=120",
+        "status": "closed",
+        "closed_at_utc": "21/11/2023 08:00",
+        "exit_price": "110",
+        "qty_remaining": "0",
+        "signal_candle_open_utc": "2023-11-20T00:00:00Z",
+    })
+    with (tmp / "northstar_live_signals.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=LIVE_SIGNAL_FIELDS)
+        w.writeheader()
+        w.writerow(row)
+        open_row = dict(row)
+        open_row.update({
+            "signal_id": "northstar-live-ETH-4h-20231121T000000Z",
+            "symbol": "ETH",
+            "status": "open",
+            "closed_at_utc": "",
+            "exit_price": "",
+            "qty_remaining": "1",
+            "tp1": "",
+            "signal_candle_open_utc": "2023-11-21T00:00:00Z",
+            "issued_at_utc": "2023-11-21T04:00:00Z",
+        })
+        w.writerow(open_row)
+    loaded_paper = load_paper(tmp)
+    pos = (loaded_paper.get("open_positions") or [None])[0]
+    if not pos or pos.get("coin") != "BTC" or pos.get("sl") != 39000 or pos.get("tp") != 42000:
+        fail(f"paper alias schema nie znormalizował pozycji: {pos}")
+        return
+    loaded_ns = load_northstar(tmp)
+    opens = loaded_ns.get("open_positions") or []
+    if not opens or opens[0].get("tp1") != 110:
+        fail(f"CSV take_profit nie uzupełnił tp1: {opens}")
+        return
+    paper_m, ns_m = _markets_for_cycle()
+    os.environ["TVC_BOTS_SKIP_JOURNAL"] = "1"
+    try:
+        run_cycle(root=tmp, paper_market=paper_m, ns_market=ns_m)
+    except Exception as e:
+        fail(f"cykl na zasilanym stanie gist wywalił się: {type(e).__name__}")
+        return
+    finally:
+        os.environ.pop("TVC_BOTS_SKIP_JOURNAL", None)
+    ok("zasilone księgi: aliasy, take_profit i krzywy timestamp nie wywalają cyklu")
+
+
+def test_error_log_has_traceback_without_book_dump():
+    tmp = Path(tempfile.mkdtemp(prefix="tvc-bots-err-"))
+    log_path = tmp / "paper_northstar_last_error.log"
+    os.environ["TVC_BOTS_ERROR_LOG"] = str(log_path)
+    from bots.run_cycle import write_error_log
+    try:
+        raise RuntimeError("synthetic-ci-failure")
+    except RuntimeError as e:
+        write_error_log(e)
+    text = log_path.read_text(encoding="utf-8")
+    if "RuntimeError: synthetic-ci-failure" not in text or "traceback:" not in text:
+        fail("prywatny log błędu nie zawiera typu i traceback")
+        return
+    if "equity" in text.lower() or "pnl" in text.lower():
+        fail("prywatny log błędu zrzucił księgi")
+        return
+    ok("prywatny log błędu: typ + traceback, bez zrzutu ksiąg")
 
 
 def test_gist_pull_failure_does_not_write():
@@ -527,6 +636,8 @@ def main():
     test_enrich_mtm_and_freshness()
     test_dry_run_cycle()
     test_gist_pull_failure_does_not_write()
+    test_seeded_books_survive_alias_schema_and_bad_timestamps()
+    test_error_log_has_traceback_without_book_dump()
     test_live_signals_roundtrip_preserves_47_columns()
     test_short_schema_and_dedupe()
     if FAILS:

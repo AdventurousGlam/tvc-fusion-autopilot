@@ -58,15 +58,20 @@ def ingest_signals(state: dict, signals: list[dict]) -> None:
             led["ideas_logged"] = int(led.get("ideas_logged") or 0) + 1
         if sid in known:
             continue
+        try:
+            entry_f = float(sig["entry"])
+            stop_f = float(sl)
+        except (TypeError, ValueError):
+            continue
         pending.append({
             "signal_id": sid,
             "coin": coin,
             "tf": tf,
             "side": sig["side"],
-            "entry": float(sig["entry"]),
-            "stop": float(sl),
-            "tp1": float(sig["tp1"]),
-            "tp2": float(sig["tp2"]),
+            "entry": entry_f,
+            "stop": stop_f,
+            "tp1": float(sig["tp1"]) if sig.get("tp1") not in (None, "") else None,
+            "tp2": float(sig["tp2"]) if sig.get("tp2") not in (None, "") else None,
             "issued_at": issued,
             "issued_ms": parse_iso(issued),
         })
@@ -213,7 +218,7 @@ def manage_shadow(state: dict, candles_by_coin: dict, source_exits: dict | None 
                 pos["remaining"] = 0
                 closed = True
                 break
-            if not pos.get("tp1_done") and hit_target(side, h, l, float(pos["tp1"])):
+            if pos.get("tp1") is not None and not pos.get("tp1_done") and hit_target(side, h, l, float(pos["tp1"])):
                 half = pos["remaining"] * 0.5
                 events.append(_close_leg(led, pos, half, float(pos["tp1"]), "TP1 half leg", T, fee))
                 pos["remaining"] -= half

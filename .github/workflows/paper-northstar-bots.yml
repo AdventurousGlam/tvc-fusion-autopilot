@@ -76,6 +76,34 @@ jobs:
         if: success()
         run: bash ci_quiet.sh bots_journal python3 -m bots.run_cycle --journal-only
 
+      - name: Diagnostyka awarii do prywatnego gista
+        if: failure()
+        run: |
+          set -euo pipefail
+          mkdir -p "$TVC_LOG_DIR"
+          ERR="$TVC_LOG_DIR/paper_northstar_last_error.log"
+          if [ ! -f "$ERR" ]; then
+            {
+              echo "utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "run_id=${GITHUB_RUN_ID}"
+              echo "error=cycle step failed before a Python traceback was written"
+              if [ -f "$TVC_LOG_DIR/paper_northstar.log" ]; then
+                echo "----- paper_northstar.log -----"
+                cat "$TVC_LOG_DIR/paper_northstar.log"
+              fi
+              if [ -f "$TVC_LOG_DIR/bots_journal.log" ]; then
+                echo "----- bots_journal.log -----"
+                cat "$TVC_LOG_DIR/bots_journal.log"
+              fi
+            } > "$ERR"
+          fi
+          if [ ! -d "$RUNNER_TEMP/tvc_state/.git" ]; then
+            echo "Brak klonu gista — diagnostyka zostaje tylko na runnerze."
+            exit 0
+          fi
+          python3 tvc_state.py push-log --state-dir "$RUNNER_TEMP/tvc_state" \
+            --log-file "$ERR" --log-name paper_northstar_last_error.log
+
       - name: Alert Telegram przy awarii
         if: failure()
         run: |
