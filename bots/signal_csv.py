@@ -71,6 +71,31 @@ def _num(value):
         return None
 
 
+def _tp_from_take_profit(raw, which: str):
+    """Parse tp1/tp2 from take_profit cells like 'tp1=110; tp2=120'."""
+    text = str(raw or "")
+    key = which.lower()
+    for part in text.replace(",", ";").split(";"):
+        item = part.strip()
+        if not item.lower().startswith(key):
+            continue
+        _, _, rest = item.partition("=")
+        num = _num(rest.strip())
+        if num is not None:
+            return num
+    return None
+
+
+def level_from_row(row: dict, *keys: str, tp_key: str | None = None):
+    for key in keys:
+        num = _num(row.get(key))
+        if num is not None:
+            return num
+    if tp_key:
+        return _tp_from_take_profit(row.get("take_profit"), tp_key)
+    return None
+
+
 def fieldnames_for(rows: list[dict], header: list[str] | None = None) -> list[str]:
     """Canonical 47 columns first, then any extra headers already on disk."""
     seen: list[str] = []
@@ -287,7 +312,7 @@ def hydrate_book_from_signals(state: dict) -> dict:
             if _status(row) not in OPEN_STATUSES:
                 continue
             entry = _num(row.get("entry"))
-            sl = _num(row.get("stop_loss") or row.get("sl"))
+            sl = level_from_row(row, "stop_loss", "sl", "stop")
             if entry is None or sl is None:
                 continue
             qty = _num(row.get("qty_remaining"))
@@ -301,8 +326,8 @@ def hydrate_book_from_signals(state: dict) -> dict:
                 "sl": sl,
                 "sl_initial": sl,
                 "stop": sl,
-                "tp1": _num(row.get("tp1")),
-                "tp2": _num(row.get("tp2")),
+                "tp1": level_from_row(row, "tp1", tp_key="tp1"),
+                "tp2": level_from_row(row, "tp2", tp_key="tp2"),
                 "size": size,
                 "remaining": size,
                 "risk_usdt": 0.0,
@@ -336,9 +361,9 @@ def hydrate_book_from_signals(state: dict) -> dict:
                 "exit_time": row.get("closed_at_utc"),
                 "entry_time": row.get("issued_at_utc") or row.get("issued_at"),
                 "reason": row.get("exit_reason") or "closed",
-                "sl": _num(row.get("stop_loss") or row.get("sl")),
-                "tp1": _num(row.get("tp1")),
-                "tp2": _num(row.get("tp2")),
+                "sl": level_from_row(row, "stop_loss", "sl", "stop"),
+                "tp1": level_from_row(row, "tp1", tp_key="tp1"),
+                "tp2": level_from_row(row, "tp2", tp_key="tp2"),
                 "risk_usdt": 0.0,
             })
             closed_ids.add(sid)

@@ -18,6 +18,10 @@ Komendy (uruchamiane z katalogu repo, tam gdzie leży paper_trades.db):
       się ruszył. Odrzucenie przy tym samym tipie (shallow, hook, ochrona pusha)
       jest ponawiane bez --force: najpierw unshallow, potem commit bez nowego logu.
 
+  tvc_state.py push-log --state-dir DIR --log-file PATH [--log-name NAME]
+      Dopisuje WYŁĄCZNIE plik diagnostyczny do prywatnego gista. Nie rusza plików
+      stanu Paper Trader / Northstar / autopilota i nie nadpisuje ich treścią z cwd.
+
 Sekrety: URL, ID gista i token nigdy nie trafiają do stdout/stderr (publiczne logi
 Actions). Wszystko, co drukujemy z gita, przechodzi przez _scrub().
 Zmienne: GITHUB_TOKEN (w workflow = secrets.GIST_PAT), TVC_STATE_GIST_ID,
@@ -540,10 +544,21 @@ def cmd_pull(a: argparse.Namespace) -> None:
                 die(4, f"suma {name} nie zgadza się z manifestem (uszkodzony gist?)")
         if not db_ok(sd / DB):
             die(4, f"{DB} z gista nie przechodzi integrity_check")
+        copied = list(files)
         for name in files:
             shutil.copy2(sd / name, root / name)
+        # Seed mógł wrzucić księgi botów do gista zanim manifest je objął.
+        # Bez tej kopii cykl w CI startowałby z pustych książek albo, po
+        # późniejszym dopisaniu manifestu, z książek których lokalny bieg nie widział.
+        for name in BOT_STATE_FILES:
+            if name in copied:
+                continue
+            src = sd / name
+            if src.is_file():
+                shutil.copy2(src, root / name)
+                copied.append(name)
         if not a.no_skip_worktree:
-            skip_worktree(root, list(files))
+            skip_worktree(root, copied)
         n = positions_count(root / DB)
         say(f"[tvc_state] stan wczytany z gista: {len(files)} plików, pozycji w bazie: {n}, base={sha[:8]}")
         set_output("state_status", "ok")
@@ -636,6 +651,95 @@ def _push_single_commit(sd: Path, branch: str, base: str, present: list[str]) ->
         return False, err
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+LOG_NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
+DEFAULT_ERROR_LOG = "paper_northstar_last_error.log"
+
+
+def _clone_files(sd: Path) -> list[str]:
+    names = []
+    for p in sorted(sd.iterdir()):
+        if not p.is_file():
+            continue
+        if p.name in {MANIFEST, BASE_FILE} or p.name.startswith("."):
+            continue
+        names.append(p.name)
+    return names
+
+
+def cmd_push_log(a: argparse.Namespace) -> None:
+    """Wrzuca jeden plik diagnostyczny. Stan transakcyjny w klonie zostaje nietknięty."""
+    sd = Path(a.state_dir)
+    if not (sd / ".git").exists():
+        die(6, "brak sklonowanego gista (krok pull nie przeszedł) — nic nie zapisuję")
+    log_name = (a.log_name or DEFAULT_ERROR_LOG).strip()
+    if not LOG_NAME_OK.fullmatch(log_name) or log_name in STATE_FILES or log_name == MANIFEST:
+        die(2, "niedozwolona nazwa pliku diagnostycznego")
+    src = Path(a.log_file)
+    if not src.is_file():
+        die(2, "brak pliku diagnostycznego — nic nie zapisuję")
+    chosen = gist_url()
+    cloned = git(sd, "remote", "get-url", "origin").stdout.strip()
+
+    def _norm(url: str) -> str:
+        url = url.strip().rstrip("/")
+        return url[:-4] if url.endswith(".git") else url
+
+    if _norm(chosen) != _norm(cloned):
+        die(6, "klon stanu i gist wybrany teraz to nie to samo — nie pcham")
+    base = (sd / ".git" / BASE_FILE).read_text().strip()
+    branch = git(sd, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if branch == "HEAD" or not re.fullmatch(r"[A-Za-z0-9._-]+", branch):
+        die(6, "nieoczekiwana gałąź gista — nie pcham")
+    tip = remote_tip(sd, branch)
+    if tip != base:
+        die(6, f"gist zmienił się w trakcie przebiegu (base {base[:8]} -> {tip[:8]}) — NIE nadpisuję")
+    blob = src.read_bytes()[-LOG_MAX_BYTES:]
+    text = _scrub(blob.decode("utf-8", errors="replace"))
+    (sd / log_name).write_text(text, encoding="utf-8")
+    present = _clone_files(sd)
+    if log_name not in present:
+        present.append(log_name)
+    git(sd, "config", "user.name", "tvc-autopilot")
+    git(sd, "config", "user.email", "autopilot@tvcfusion.local")
+    if _active_mode():
+        ok, err = _push_single_commit(sd, branch, base, present)
+        if ok:
+            say(f"[tvc_state] diagnostyka zapisana ({log_name}), pliki stanu nietknięte.")
+            set_output("diag_saved", "yes")
+            return
+        kind = classify_push_failure(err)
+        die(6, f"zapis diagnostyki nie przeszedł (klasa={kind}), tip bez zmian {base[:8]} — NIE nadpisuję")
+    git(sd, "add", "--", log_name)
+    if git(sd, "diff", "--cached", "--quiet", check=False).returncode == 0:
+        say("[tvc_state] diagnostyka bez zmian.")
+        set_output("diag_saved", "nochange")
+        return
+    git(sd, "commit", "--quiet", "-m",
+        f"diag {datetime.now(timezone.utc).isoformat(timespec='seconds')} "
+        f"run {os.environ.get('GITHUB_RUN_NUMBER', 'local')}")
+    ok, err = _push_ff(sd, branch, base)
+    if ok:
+        say(f"[tvc_state] diagnostyka zapisana ({log_name}), pliki stanu nietknięte.")
+        set_output("diag_saved", "yes")
+        return
+    kind = classify_push_failure(err)
+    if kind == "size":
+        _quota_die(base)
+    try:
+        _unshallow(sd)
+    except RuntimeError:
+        pass
+    tip = remote_tip(sd, branch)
+    if tip != base:
+        die(6, f"gist zmienił się w trakcie zapisu diagnostyki ({base[:8]} -> {tip[:8]}) — NIE nadpisuję")
+    ok, err = _push_ff(sd, branch, base)
+    if ok:
+        say(f"[tvc_state] diagnostyka zapisana ({log_name}), pliki stanu nietknięte.")
+        set_output("diag_saved", "yes")
+        return
+    die(6, f"zapis diagnostyki nie przeszedł (klasa={classify_push_failure(err)}), tip bez zmian {base[:8]} — NIE nadpisuję")
 
 
 def cmd_push(a: argparse.Namespace) -> None:
@@ -896,6 +1000,11 @@ def main() -> None:
     q.add_argument("--state-dir", required=True)
     q.add_argument("--logs-dir")
     q.set_defaults(fn=cmd_push)
+    d = sub.add_parser("push-log")
+    d.add_argument("--state-dir", required=True)
+    d.add_argument("--log-file", required=True)
+    d.add_argument("--log-name", default=DEFAULT_ERROR_LOG)
+    d.set_defaults(fn=cmd_push_log)
     r = sub.add_parser("rotate")
     r.add_argument("--state-dir", required=True)
     r.set_defaults(fn=cmd_rotate)

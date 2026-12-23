@@ -11,10 +11,12 @@ from bots.paper_trader import default_state as pt_default
 from bots.signal_csv import (
     LIVE_SIGNAL_FIELDS,
     hydrate_book_from_signals,
+    level_from_row,
     load_signal_csv,
     merge_signal_rows,
     save_signal_csv,
 )
+from bots.accounts import parse_iso
 
 ROOT = Path(__file__).resolve().parent.parent
 PT_STATE = "paper_trader_state.json"
@@ -36,7 +38,109 @@ SIGNAL_FIELDS = [
 def load_json(path: Path, default):
     if not path.is_file():
         return default()
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError(f"{path.name} nie jest obiektem JSON")
+    return data
+
+
+def _coin_of(pos: dict) -> str:
+    raw = pos.get("coin") or pos.get("symbol") or ""
+    text = str(raw).strip().upper()
+    for sep in ("-", "/", "_"):
+        if sep in text:
+            text = text.split(sep, 1)[0]
+            break
+    if text.endswith("USDT"):
+        text = text[:-4]
+    elif text.endswith("USD"):
+        text = text[:-3]
+    return text
+
+
+def _side_of(pos: dict) -> str:
+    side = str(pos.get("side") or "long").strip().lower()
+    return "short" if side == "short" else "long"
+
+
+def normalize_paper_book(state: dict) -> dict:
+    """Map seeded Paper Trader keys onto the names the cycle engine reads."""
+    opens = []
+    for raw in state.get("open_positions") or []:
+        if not isinstance(raw, dict):
+            continue
+        pos = dict(raw)
+        coin = _coin_of(pos)
+        if coin:
+            pos["coin"] = coin
+        pos["side"] = _side_of(pos)
+        sl = level_from_row(pos, "sl", "stop", "stop_loss")
+        tp = level_from_row(pos, "tp", "take_profit", "tp1", tp_key="tp1")
+        if sl is not None:
+            pos["sl"] = sl
+        if tp is not None:
+            pos["tp"] = tp
+        if pos.get("entry_time") in (None, "") and pos.get("opened_at"):
+            pos["entry_time"] = pos.get("opened_at")
+        opens.append(pos)
+    state["open_positions"] = opens
+    return state
+
+
+def normalize_northstar_book(state: dict) -> dict:
+    """Map seeded Northstar keys onto the names manage_bar reads."""
+    opens = []
+    for raw in state.get("open_positions") or []:
+        if not isinstance(raw, dict):
+            continue
+        pos = dict(raw)
+        coin = _coin_of(pos)
+        if coin:
+            pos["coin"] = coin
+        tf = str(pos.get("tf") or pos.get("timeframe") or "").strip()
+        if tf in ("1d", "D"):
+            tf = "1D"
+        if tf:
+            pos["tf"] = tf
+        pos["side"] = _side_of(pos)
+        sl = level_from_row(pos, "sl", "stop", "stop_loss")
+        if sl is not None:
+            pos["sl"] = sl
+            pos.setdefault("stop", sl)
+            pos.setdefault("sl_initial", sl)
+        tp1 = level_from_row(pos, "tp1", tp_key="tp1")
+        tp2 = level_from_row(pos, "tp2", tp_key="tp2")
+        if tp1 is not None:
+            pos["tp1"] = tp1
+        if tp2 is not None:
+            pos["tp2"] = tp2
+        size = pos.get("remaining", pos.get("size"))
+        try:
+            size_f = float(size) if size not in (None, "") else 1.0
+        except (TypeError, ValueError):
+            size_f = 1.0
+        pos.setdefault("size", size_f)
+        pos.setdefault("remaining", size_f)
+        if pos.get("entry_time") in (None, "") and pos.get("issued_at_utc"):
+            pos["entry_time"] = pos.get("issued_at_utc")
+        opens.append(pos)
+    state["open_positions"] = opens
+    closed = []
+    for raw in state.get("closed_trades") or []:
+        if not isinstance(raw, dict):
+            continue
+        tr = dict(raw)
+        coin = _coin_of(tr)
+        if coin:
+            tr["coin"] = coin
+        if tr.get("exit_time") in (None, "") and tr.get("closed_at_utc"):
+            tr["exit_time"] = tr.get("closed_at_utc")
+        # Keep a parseable timestamp when the CSV used a non-ISO clock.
+        if tr.get("exit_time") and parse_iso(str(tr.get("exit_time"))) is None:
+            tr["exit_time"] = ""
+        closed.append(tr)
+    state["closed_trades"] = closed
+    return state
 
 
 def save_json(path: Path, data) -> None:
@@ -53,7 +157,7 @@ def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
 
 def load_paper(root: Path | None = None) -> dict:
     root = root or ROOT
-    return load_json(root / PT_STATE, pt_default)
+    return normalize_paper_book(load_json(root / PT_STATE, pt_default))
 
 
 def load_northstar(root: Path | None = None) -> dict:
@@ -66,7 +170,7 @@ def load_northstar(root: Path | None = None) -> dict:
         state["signals"] = merge_signal_rows(csv_rows, json_rows)
     state["_signal_fields"] = header or list(LIVE_SIGNAL_FIELDS)
     hydrate_book_from_signals(state)
-    return state
+    return normalize_northstar_book(state)
 
 
 def save_books(paper: dict, northstar: dict, paper_rows: list[dict], root: Path | None = None) -> None:

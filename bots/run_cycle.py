@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import traceback
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from bots.journal_lib import merge_journal, validate_schema, view_from_books
 from bots.market import hyperliquid_candles, kraken_ohlc, load_universe
 from bots.northstar_book import run_northstar
 from bots.paper_trader import COINS, run_paper_trader, trades_csv_rows
+from bots.accounts import parse_iso
 from bots.shadow import ingest_signals, manage_shadow
 from bots.state_io import load_northstar, load_paper, save_books
 
@@ -126,8 +128,7 @@ def run(root: Path | None = None, paper_market=None, ns_market=None, mids=None, 
         if sid and tr.get("exit") is not None:
             source_exits[sid] = {
                 "price": tr["exit"],
-                "ts_ms": int(datetime.fromisoformat(tr["exit_time"].replace("Z", "+00:00")).timestamp() * 1000)
-                if tr.get("exit_time") else 0,
+                "ts_ms": parse_iso(str(tr.get("exit_time") or "")) or 0,
             }
     manage_shadow(paper, shadow_candles(universe, ns_market, paper_market), source_exits)
     save_books(paper, northstar, trades_csv_rows(paper), root)
@@ -161,6 +162,43 @@ def publish_journal(root: Path, paper=None, northstar=None, mids=None, existing_
     return merged
 
 
+def _error_log_path() -> Path:
+    raw = os.environ.get("TVC_BOTS_ERROR_LOG") or ""
+    if raw:
+        return Path(raw)
+    log_dir = os.environ.get("TVC_LOG_DIR") or ""
+    if log_dir:
+        return Path(log_dir) / "paper_northstar_last_error.log"
+    return ROOT / "paper_northstar_last_error.log"
+
+
+def write_error_log(exc: BaseException) -> None:
+    """Private diagnostic file. No equity/PnL dump, no tokens, no gist ids."""
+    path = _error_log_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        present = []
+        for name in (
+            "paper_trader_state.json",
+            "paper_trader_trades.csv",
+            "northstar_state.json",
+            "northstar_live_signals.csv",
+        ):
+            present.append(f"{name}={'yes' if (ROOT / name).is_file() else 'no'}")
+        lines = [
+            f"utc={datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
+            f"run_id={os.environ.get('GITHUB_RUN_ID', 'local')}",
+            f"error={type(exc).__name__}: {exc}",
+            "books: " + ", ".join(present),
+            "traceback:",
+            "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)).rstrip(),
+            "",
+        ]
+        path.write_text("\n".join(lines), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def main():
     try:
         if "--journal-only" in sys.argv:
@@ -168,6 +206,7 @@ def main():
         else:
             run()
     except Exception as e:
+        write_error_log(e)
         print(f"[paper-northstar] BŁĄD: {type(e).__name__}", flush=True)
         sys.exit(1)
 
