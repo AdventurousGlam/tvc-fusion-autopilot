@@ -27,6 +27,80 @@ def _ledger(state: dict) -> dict:
     return led
 
 
+def _blank(value) -> bool:
+    return value is None or value == ""
+
+
+def _first_present(pos: dict, *keys):
+    for key in keys:
+        value = pos.get(key)
+        if not _blank(value):
+            return value
+    return None
+
+
+def _as_float(value):
+    if _blank(value):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalize_shadow_position(pos: dict) -> bool:
+    """Map seeded stop/tp/size keys onto the names manage_shadow reads.
+
+    Returns False when sl, remaining, or size is still missing after mapping.
+    """
+    sl = _first_present(pos, "sl", "stop", "stop_loss")
+    stop = _first_present(pos, "stop", "sl", "stop_loss")
+    if sl is not None:
+        pos["sl"] = sl
+    if stop is not None:
+        pos["stop"] = stop
+    if _blank(pos.get("sl")) and not _blank(pos.get("stop")):
+        pos["sl"] = pos["stop"]
+    if _blank(pos.get("stop")) and not _blank(pos.get("sl")):
+        pos["stop"] = pos["sl"]
+
+    if _blank(pos.get("tp1")):
+        tp1 = _first_present(pos, "tp", "take_profit")
+        if tp1 is not None:
+            pos["tp1"] = tp1
+
+    if _blank(pos.get("remaining")) and not _blank(pos.get("size")):
+        pos["remaining"] = pos["size"]
+
+    if "tp1_done" not in pos or pos.get("tp1_done") in (None, ""):
+        pos["tp1_done"] = False
+    if "tp2" not in pos or pos.get("tp2") == "":
+        pos["tp2"] = None
+    if _blank(pos.get("risk_usdt")):
+        pos["risk_usdt"] = 0.0
+
+    for key in ("sl", "stop", "tp1", "tp2", "remaining", "size", "entry", "risk_usdt"):
+        num = _as_float(pos.get(key))
+        if num is not None:
+            pos[key] = num
+
+    if _blank(pos.get("sl")) or _blank(pos.get("remaining")) or _blank(pos.get("size")):
+        return False
+    return True
+
+
+def _normalize_source_ledgers(state: dict) -> None:
+    ledgers = state.get("source_ledgers")
+    if not isinstance(ledgers, dict):
+        return
+    for led in ledgers.values():
+        if not isinstance(led, dict):
+            continue
+        for pos in led.get("open_positions") or []:
+            if isinstance(pos, dict):
+                _normalize_shadow_position(pos)
+
+
 def ingest_signals(state: dict, signals: list[dict]) -> None:
     led = _ledger(state)
     pending = led.setdefault("pending", [])
@@ -186,6 +260,7 @@ def _close_leg(led, pos, qty, px, reason, ts_ms, fee):
 
 def manage_shadow(state: dict, candles_by_coin: dict, source_exits: dict | None = None) -> list:
     """Fill pending, then SL/TP1/TP2/source-close. SL wins ties."""
+    _normalize_source_ledgers(state)
     led = _ledger(state)
     events = []
     source_exits = source_exits or {}
@@ -201,10 +276,14 @@ def manage_shadow(state: dict, candles_by_coin: dict, source_exits: dict | None 
 
     still = []
     for pos in list(led.get("open_positions") or []):
+        if not isinstance(pos, dict) or not _normalize_shadow_position(pos):
+            if isinstance(pos, dict):
+                still.append(pos)
+            continue
         coin = pos["coin"]
         fee = fee_for(coin)
         rows = candles_by_coin.get(coin) or []
-        entry_ms = parse_iso(pos["entry_time"]) or 0
+        entry_ms = parse_iso(pos.get("entry_time") or "") or 0
         closed = False
         for c in rows:
             t, o, h, l, cl, T = c
@@ -230,14 +309,19 @@ def manage_shadow(state: dict, candles_by_coin: dict, source_exits: dict | None 
                 pos["remaining"] = 0
                 closed = True
                 break
-            exit_info = source_exits.get(pos["signal_id"])
+            exit_info = source_exits.get(pos.get("signal_id"))
             if exit_info and T >= (exit_info.get("ts_ms") or 0):
                 events.append(_close_leg(led, pos, pos["remaining"], float(exit_info["price"]), "source close", T, fee))
                 pos["remaining"] = 0
                 closed = True
                 break
             pos["mark"] = cl
-        if not closed and pos.get("remaining", 0) > 0:
+        remaining = pos.get("remaining", 0) or 0
+        try:
+            remaining_f = float(remaining)
+        except (TypeError, ValueError):
+            remaining_f = 0.0
+        if not closed and remaining_f > 0:
             still.append(pos)
     led["open_positions"] = still
     return events

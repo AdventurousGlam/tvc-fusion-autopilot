@@ -473,6 +473,63 @@ def test_push_log_does_not_rewrite_trading_state(tmp: Path):
     ok("push-log dopisuje tylko diagnostykę i nie rusza ksiąg")
 
 
+def test_autopilot_push_preserves_paper_error_log(tmp: Path):
+    bare = tmp / "gist.git"
+    init_bare(bare)
+    db = make_db(2)
+    err = b"RuntimeError: synthetic-keep\ntraceback follows\n"
+    files = {
+        "paper_trades.db": db,
+        "paper_northstar_last_error.log": err,
+    }
+    files["STATE_VERSION.json"] = manifest_for({"paper_trades.db": db}, 2)
+    seed(bare, files)
+    work = tmp / "w"
+    work.mkdir()
+    state = tmp / "state"
+    if run_state(["pull", "--state-dir", str(state)], work, bare).returncode:
+        fail("pull przed zachowaniem logu błędu")
+        return
+    conn = sqlite3.connect(work / "paper_trades.db")
+    conn.execute("INSERT INTO positions (status) VALUES ('from-auto')")
+    conn.commit(); conn.close()
+    push = run_state(["push", "--state-dir", str(state)], work, bare,
+                     extra={"TVC_STATE_ACTIVE": "1"})
+    if push.returncode != 0:
+        fail(f"push autopilota nie wszedł:\n{push.stdout}\n{push.stderr}")
+        return
+    chk = tmp / "chk"
+    git(["clone", "-q", "--depth", "1", bare.as_uri(), str(chk)], tmp)
+    kept = chk / "paper_northstar_last_error.log"
+    if not kept.is_file() or kept.read_bytes() != err:
+        fail("push stanu autopilota skasował paper_northstar_last_error.log")
+        return
+    if positions(chk / "paper_trades.db") != 3:
+        fail("push autopilota zgubił nową pozycję przy zachowaniu logu")
+        return
+
+    work2 = tmp / "w2"
+    work2.mkdir()
+    (work2 / "paper_trades.db").write_bytes((work / "paper_trades.db").read_bytes())
+    state2 = tmp / "state2"
+    if run_state(["pull", "--state-dir", str(state2)], work2, bare).returncode:
+        fail("pull przed clear-error-log")
+        return
+    cleared = run_state(
+        ["push", "--state-dir", str(state2), "--clear-error-log"],
+        work2, bare, extra={"TVC_STATE_ACTIVE": "1"},
+    )
+    if cleared.returncode != 0:
+        fail(f"push --clear-error-log nie wszedł:\n{cleared.stdout}\n{cleared.stderr}")
+        return
+    chk2 = tmp / "chk2"
+    git(["clone", "-q", "--depth", "1", bare.as_uri(), str(chk2)], tmp)
+    if (chk2 / "paper_northstar_last_error.log").exists():
+        fail("udany cykl Paper/Northstar powinien zdjąć paper_northstar_last_error.log")
+        return
+    ok("push stanu zachowuje paper_northstar_last_error.log; --clear-error-log go zdejmuje")
+
+
 def test_active_squash_and_rotate(tmp: Path):
     bare = tmp / "gist.git"
     init_bare(bare)
@@ -576,6 +633,7 @@ def main() -> int:
             ("secret", test_secret_in_log_retries_without_log),
             ("keep", test_pull_keep_preserves_foreign_gist_files),
             ("diag", test_push_log_does_not_rewrite_trading_state),
+            ("keeplog", test_autopilot_push_preserves_paper_error_log),
             ("squash", test_active_squash_and_rotate),
         ):
             sub = base / name

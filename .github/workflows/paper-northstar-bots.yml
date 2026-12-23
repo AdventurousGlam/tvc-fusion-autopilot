@@ -64,7 +64,7 @@ jobs:
           # jego pliki z tipu i zostawiamy tylko świeży stan Paper/Northstar.
           for i in 1 2 3 4 5; do
             python3 tvc_state.py pull-keep --state-dir "$RUNNER_TEMP/tvc_state" --keep bots
-            if python3 tvc_state.py push --state-dir "$RUNNER_TEMP/tvc_state" --logs-dir "$TVC_LOG_DIR"; then
+            if python3 tvc_state.py push --state-dir "$RUNNER_TEMP/tvc_state" --logs-dir "$TVC_LOG_DIR" --clear-error-log; then
               exit 0
             fi
             echo "Zapis gista nie wszedł (próba $i) — odświeżam tip i ponawiam."
