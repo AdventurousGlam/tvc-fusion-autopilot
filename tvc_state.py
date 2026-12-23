@@ -89,6 +89,8 @@ BOT_STATE_FILES = [
 MAX_FILE_BYTES = 90 * 1024 * 1024      # twardy limit gista przy git push = 100 MB / plik
 LOG_MAX_BYTES = 400 * 1024
 CONFLICT = re.compile(rb"^(<<<<<<< |>>>>>>> |=======$)", re.M)
+LOG_NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
+DEFAULT_ERROR_LOG = "paper_northstar_last_error.log"
 
 _SECRETS: list[str] = []
 
@@ -271,7 +273,19 @@ def _unshallow(sd: Path) -> None:
         git(sd, "fetch", "--quiet", "--unshallow", "origin", auth=True, timeout=180)
 
 
-def _commit_state(sd: Path, present: list[str], new_n: int, logs_dir: str | None) -> str | None:
+def _sync_error_log(sd: Path, clear: bool) -> None:
+    """Keep the Paper/Northstar diagnostic log unless this cycle is allowed to drop it."""
+    path = sd / DEFAULT_ERROR_LOG
+    if clear:
+        if path.exists():
+            path.unlink()
+        git(sd, "rm", "-q", "-f", "--ignore-unmatch", DEFAULT_ERROR_LOG)
+        return
+    # Autopilot and other state writers must not invent or rewrite this file.
+
+
+def _commit_state(sd: Path, present: list[str], new_n: int, logs_dir: str | None,
+                  clear_error_log: bool = False) -> str | None:
     """Zapisuje manifest i commit. None = brak zmian względem tipu klonu."""
     root = Path.cwd()
     for f in present:
@@ -288,6 +302,7 @@ def _commit_state(sd: Path, present: list[str], new_n: int, logs_dir: str | None
         logs_note = "last_cycle.log"
     elif (sd / "last_cycle.log").exists():
         git(sd, "rm", "-q", "-f", "--ignore-unmatch", "last_cycle.log")
+    _sync_error_log(sd, clear_error_log)
     manifest = {
         "schema": SCHEMA,
         "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -302,6 +317,8 @@ def _commit_state(sd: Path, present: list[str], new_n: int, logs_dir: str | None
     git(sd, "config", "user.name", "tvc-autopilot")
     git(sd, "config", "user.email", "autopilot@tvcfusion.local")
     add = present + [MANIFEST] + ([logs_note] if logs_note else [])
+    if not clear_error_log and (sd / DEFAULT_ERROR_LOG).is_file():
+        add.append(DEFAULT_ERROR_LOG)
     git(sd, "add", "--", *add)
     if git(sd, "diff", "--cached", "--quiet", check=False).returncode == 0:
         return None
@@ -309,7 +326,8 @@ def _commit_state(sd: Path, present: list[str], new_n: int, logs_dir: str | None
     return git(sd, "rev-parse", "HEAD").stdout.strip()
 
 
-def _recommit_without_new_log(sd: Path, base: str, present: list[str]) -> str:
+def _recommit_without_new_log(sd: Path, base: str, present: list[str],
+                             clear_error_log: bool = False) -> str:
     """Nowy commit na base bez świeżego last_cycle.log (zostaje log z tipu, jeśli był).
     Zwraca 'committed', 'empty' albo rzuca."""
     say("[tvc_state] ponawiam commit bez nowego last_cycle.log — pliki stanu zostają.")
@@ -318,7 +336,11 @@ def _recommit_without_new_log(sd: Path, base: str, present: list[str]) -> str:
     logp = sd / "last_cycle.log"
     if logp.exists():
         logp.unlink()
-    git(sd, "add", "--", *present, MANIFEST)
+    _sync_error_log(sd, clear_error_log)
+    add = list(present) + [MANIFEST]
+    if not clear_error_log and (sd / DEFAULT_ERROR_LOG).is_file():
+        add.append(DEFAULT_ERROR_LOG)
+    git(sd, "add", "--", *add)
     if git(sd, "diff", "--cached", "--quiet", check=False).returncode == 0:
         return "empty"
     git(sd, "commit", "--quiet", "-m",
@@ -632,9 +654,15 @@ def _push_single_commit(sd: Path, branch: str, base: str, present: list[str]) ->
         git(tmp, "init", "-q", "-b", branch)
         git(tmp, "config", "user.name", "tvc-autopilot")
         git(tmp, "config", "user.email", "autopilot@tvcfusion.local")
-        for name in present + [MANIFEST]:
+        names = []
+        for name in list(present) + [MANIFEST]:
+            if name not in names:
+                names.append(name)
+        if DEFAULT_ERROR_LOG not in names and (sd / DEFAULT_ERROR_LOG).is_file():
+            names.append(DEFAULT_ERROR_LOG)
+        for name in names:
             shutil.copy2(sd / name, tmp / name)
-        git(tmp, "add", "--", *present, MANIFEST)
+        git(tmp, "add", "--", *names)
         git(tmp, "commit", "-q", "-m",
             f"state {datetime.now(timezone.utc).isoformat(timespec='seconds')} tip")
         git(tmp, "remote", "add", "origin", gist_url())
@@ -651,10 +679,6 @@ def _push_single_commit(sd: Path, branch: str, base: str, present: list[str]) ->
         return False, err
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
-
-LOG_NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
-DEFAULT_ERROR_LOG = "paper_northstar_last_error.log"
 
 
 def _clone_files(sd: Path) -> list[str]:
@@ -802,7 +826,8 @@ def cmd_push(a: argparse.Namespace) -> None:
         say(f"[tvc_state] pliki stanu mają {total // (1024 * 1024)} MB — blisko sensownego limitu tipu.")
         set_output("state_error", "size_warn")
     _pin_previous_day(sd)
-    our = _commit_state(sd, present, new_n, a.logs_dir)
+    clear_error_log = bool(getattr(a, "clear_error_log", False))
+    our = _commit_state(sd, present, new_n, a.logs_dir, clear_error_log=clear_error_log)
     if our is None:
         say("[tvc_state] brak zmian w stanie.")
         set_output("state_saved", "nochange")
@@ -854,7 +879,7 @@ def cmd_push(a: argparse.Namespace) -> None:
                 _quota_die(base)
             if kind == "directories":
                 die(6, f"push odrzucony ({kind}) po unshallow, tip bez zmian — NIE nadpisuję")
-    if _recommit_without_new_log(sd, base, present) == "empty":
+    if _recommit_without_new_log(sd, base, present, clear_error_log=clear_error_log) == "empty":
         say("[tvc_state] po odcięciu logu brak zmian stanu — gist zostaje.")
         set_output("state_saved", "nochange")
         return
@@ -999,6 +1024,8 @@ def main() -> None:
     q = sub.add_parser("push")
     q.add_argument("--state-dir", required=True)
     q.add_argument("--logs-dir")
+    q.add_argument("--clear-error-log", action="store_true",
+                   help="Drop paper_northstar_last_error.log after a successful Paper/Northstar cycle")
     q.set_defaults(fn=cmd_push)
     d = sub.add_parser("push-log")
     d.add_argument("--state-dir", required=True)

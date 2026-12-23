@@ -20,7 +20,7 @@ from bots.northstar_engine import northstar
 from bots.paper_trader import default_state as pt_default
 from bots.paper_trader import manage_own_candle, maybe_enter, run_paper_trader
 from bots.run_cycle import run as run_cycle
-from bots.shadow import ingest_signals, manage_shadow
+from bots.shadow import _normalize_shadow_position, ingest_signals, manage_shadow
 from bots.signal_csv import LIVE_SIGNAL_FIELDS, load_signal_csv
 from bots.state_io import load_northstar, load_paper, save_books
 
@@ -179,6 +179,62 @@ def test_shadow_fill_and_sl():
         fail(f"cień: oczekiwano SL, {led['closed_trades']}")
         return
     ok("Shadow ledger: fill przez entry i SL")
+
+
+def test_manage_shadow_seeded_stop_tp_size():
+    """Seeded source_ledgers positions use stop/tp/size and must not KeyError."""
+    paper = pt_default()
+    paper["source_ledgers"]["northstar"]["open_positions"] = [{
+        "signal_id": "NS-SEED-SOL-4H",
+        "coin": "SOL",
+        "side": "long",
+        "entry": 100.0,
+        "stop": 95.0,
+        "tp1": 108.0,
+        "size": 2.0,
+        "entry_time": "2024-12-01T00:00:00Z",
+    }]
+    paper["source_ledgers"]["bills"]["open_positions"] = [{
+        "signal_id": "BILLS-SEED-ETH",
+        "coin": "ETH",
+        "side": "short",
+        "entry": 2000.0,
+        "stop": 2100.0,
+        "tp": 1800.0,
+        "size": 1.5,
+        "entry_time": "2024-12-01T00:00:00Z",
+    }]
+    t0 = 1_735_000_000_000
+    mark_rows = {
+        "SOL": [candle(t0, 100.0, 101.0, 99.0, 100.4)],
+        "ETH": [candle(t0, 2000.0, 2010.0, 1990.0, 1995.0)],
+    }
+    manage_shadow(paper, mark_rows)
+    ns_pos = paper["source_ledgers"]["northstar"]["open_positions"]
+    bills_pos = paper["source_ledgers"]["bills"]["open_positions"]
+    assert len(ns_pos) == 1 and ns_pos[0].get("sl") == 95.0 and ns_pos[0].get("remaining") == 2.0, ns_pos
+    assert ns_pos[0].get("mark") == 100.4, ns_pos[0]
+    assert ns_pos[0].get("tp1_done") is False and ns_pos[0].get("tp2") is None, ns_pos[0]
+    assert len(bills_pos) == 1 and bills_pos[0].get("sl") == 2100.0 and bills_pos[0].get("tp1") == 1800.0, bills_pos
+    assert bills_pos[0].get("remaining") == 1.5 and bills_pos[0].get("risk_usdt") == 0.0, bills_pos[0]
+
+    sl_rows = {
+        "SOL": [candle(t0 + 14_400_000, 100.4, 100.5, 94.0, 94.5)],
+        "ETH": [candle(t0 + 14_400_000, 1995.0, 2000.0, 1990.0, 1992.0)],
+    }
+    manage_shadow(paper, sl_rows)
+    led = paper["source_ledgers"]["northstar"]
+    assert not led["open_positions"], led["open_positions"]
+    assert led["closed_trades"] and led["closed_trades"][-1]["reason"] == "SL", led["closed_trades"]
+    assert paper["source_ledgers"]["bills"]["open_positions"], "Bills ledger should stay untouched by northstar SL"
+
+    incomplete = {"signal_id": "NS-BAD", "coin": "SOL", "side": "long", "entry": 100.0}
+    assert _normalize_shadow_position(dict(incomplete)) is False
+    paper["source_ledgers"]["northstar"]["open_positions"] = [incomplete]
+    manage_shadow(paper, {"SOL": [candle(t0 + 28_800_000, 94.5, 95.0, 93.0, 93.5)]})
+    kept = paper["source_ledgers"]["northstar"]["open_positions"]
+    assert len(kept) == 1 and kept[0].get("signal_id") == "NS-BAD", kept
+    ok("Shadow ledger: zasilone stop/tp/size (Northstar i Bills) bez KeyError")
 
 
 def test_merge_preserves_other_bots():
@@ -632,6 +688,7 @@ def main():
     test_northstar_tp1_and_stop()
     test_northstar_engine_runs()
     test_shadow_fill_and_sl()
+    test_manage_shadow_seeded_stop_tp_size()
     test_merge_preserves_other_bots()
     test_enrich_mtm_and_freshness()
     test_dry_run_cycle()

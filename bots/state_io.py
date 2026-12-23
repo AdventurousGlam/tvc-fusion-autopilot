@@ -17,6 +17,7 @@ from bots.signal_csv import (
     save_signal_csv,
 )
 from bots.accounts import parse_iso
+from bots.shadow import _normalize_shadow_position
 
 ROOT = Path(__file__).resolve().parent.parent
 PT_STATE = "paper_trader_state.json"
@@ -84,6 +85,25 @@ def normalize_paper_book(state: dict) -> dict:
             pos["entry_time"] = pos.get("opened_at")
         opens.append(pos)
     state["open_positions"] = opens
+    ledgers = state.get("source_ledgers")
+    if isinstance(ledgers, dict):
+        for led in ledgers.values():
+            if not isinstance(led, dict):
+                continue
+            shadow_opens = []
+            for raw in led.get("open_positions") or []:
+                if not isinstance(raw, dict):
+                    continue
+                pos = dict(raw)
+                coin = _coin_of(pos)
+                if coin:
+                    pos["coin"] = coin
+                pos["side"] = _side_of(pos)
+                if pos.get("entry_time") in (None, "") and pos.get("opened_at"):
+                    pos["entry_time"] = pos.get("opened_at")
+                _normalize_shadow_position(pos)
+                shadow_opens.append(pos)
+            led["open_positions"] = shadow_opens
     return state
 
 
