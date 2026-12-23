@@ -473,6 +473,35 @@ def skip_worktree(root: Path, files: list[str]) -> None:
         git(root, "update-index", "--skip-worktree", "--", *tracked, check=False)
 
 
+def _keep_names(group: str) -> list[str]:
+    if group == "bots":
+        return list(BOT_STATE_FILES)
+    if group == "autopilot":
+        return [f for f in STATE_FILES if f not in BOT_STATE_FILES]
+    die(2, f"nieznana grupa plików {group!r} (bots|autopilot)")
+    return []
+
+
+def cmd_pull_keep(a: argparse.Namespace) -> None:
+    """Pull najnowszy gist, ale zostaw w cwd pliki, które ten workflow właśnie policzył.
+
+    Paper/Northstar i autopilot mogą iść równolegle. Każdy zapisuje cały gist
+    przez git, więc przed pushem trzeba wziąć cudze pliki z aktualnego tipu
+    i nałożyć z powrotem własne. Inaczej spóźniony pisarz cofnąłby drugi cykl.
+    """
+    root = Path.cwd()
+    keep = _keep_names(a.keep)
+    snap: dict[str, bytes] = {}
+    for name in keep:
+        path = root / name
+        if path.is_file():
+            snap[name] = path.read_bytes()
+    cmd_pull(a)
+    for name, data in snap.items():
+        (root / name).write_bytes(data)
+    say(f"[tvc_state] pull-keep={a.keep}: przywrócono {len(snap)} własnych plików po odświeżeniu gista.")
+
+
 def cmd_pull(a: argparse.Namespace) -> None:
     root = Path.cwd()
     url = gist_url()
@@ -858,6 +887,11 @@ def main() -> None:
     p.add_argument("--state-dir", required=True)
     p.add_argument("--no-skip-worktree", action="store_true")
     p.set_defaults(fn=cmd_pull)
+    k = sub.add_parser("pull-keep")
+    k.add_argument("--state-dir", required=True)
+    k.add_argument("--keep", required=True, choices=("bots", "autopilot"))
+    k.add_argument("--no-skip-worktree", action="store_true")
+    k.set_defaults(fn=cmd_pull_keep)
     q = sub.add_parser("push")
     q.add_argument("--state-dir", required=True)
     q.add_argument("--logs-dir")

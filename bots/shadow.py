@@ -37,16 +37,20 @@ def ingest_signals(state: dict, signals: list[dict]) -> None:
     known_ideas = {s.get("signal_id") for s in ideas}
     for sig in signals:
         sid = sig["signal_id"]
+        coin = sig.get("coin") or sig.get("symbol")
+        tf = sig.get("tf") or sig.get("timeframe")
+        sl = sig.get("sl") if sig.get("sl") not in (None, "") else sig.get("stop_loss")
+        issued = sig.get("issued_at") or sig.get("issued_at_utc")
         if sid not in known_ideas:
             ideas.append({
                 "source": "northstar",
                 "signal_id": sid,
-                "symbol": f"{sig['coin']}-USD",
+                "symbol": f"{coin}-USD",
                 "side": sig["side"],
-                "timeframe": sig["tf"],
-                "issued_at_utc": sig["issued_at"],
+                "timeframe": tf,
+                "issued_at_utc": issued,
                 "entry": sig["entry"],
-                "stop_loss": sig["sl"],
+                "stop_loss": sl,
                 "tp1": sig["tp1"],
                 "tp2": sig["tp2"],
                 "status": "pending_fill",
@@ -56,15 +60,15 @@ def ingest_signals(state: dict, signals: list[dict]) -> None:
             continue
         pending.append({
             "signal_id": sid,
-            "coin": sig["coin"],
-            "tf": sig["tf"],
+            "coin": coin,
+            "tf": tf,
             "side": sig["side"],
             "entry": float(sig["entry"]),
-            "stop": float(sig["sl"]),
+            "stop": float(sl),
             "tp1": float(sig["tp1"]),
             "tp2": float(sig["tp2"]),
-            "issued_at": sig["issued_at"],
-            "issued_ms": parse_iso(sig["issued_at"]),
+            "issued_at": issued,
+            "issued_ms": parse_iso(issued),
         })
         known.add(sid)
 

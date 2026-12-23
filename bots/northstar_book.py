@@ -10,6 +10,10 @@ from bots.accounts import (
     size_for_risk, stop_fill,
 )
 from bots.northstar_engine import northstar
+from bots.signal_csv import (
+    candle_key, find_signal, known_signal, mark_signal_closed, mark_signal_tp1,
+    new_live_row,
+)
 
 FEE = 0.00055  # 0.055% per side
 START = 10000.0
@@ -157,6 +161,14 @@ def run_northstar(state: dict, market: dict, universe: list[tuple[str, str]], no
                     continue
                 ev, still = manage_bar(state, pos, bar, candle)
                 events.extend(ev)
+                sig_row = find_signal(state.get("signals") or [], pos.get("signal_id"))
+                if sig_row:
+                    for item in ev:
+                        ts = item.get("exit_time") or ""
+                        if item.get("reason") == "TP1 half":
+                            mark_signal_tp1(sig_row, ts, item.get("exit"))
+                        elif item.get("reason"):
+                            mark_signal_closed(sig_row, ts, item.get("exit"), item.get("reason"))
                 if still:
                     kept.append(still)
             state["open_positions"] = kept
@@ -165,27 +177,34 @@ def run_northstar(state: dict, market: dict, universe: list[tuple[str, str]], no
                 sid = signal_id(coin, tf, candle[5] if candle[5] else candle[0])
                 # use candle close time for ids
                 sid = signal_id(coin, tf, candle[0])
-                sig = {
-                    "signal_id": sid,
-                    "coin": coin,
-                    "tf": tf,
-                    "side": "long" if bar["entry"] == 1 else "short",
-                    "entry": plan["entry"],
-                    "sl": plan["sl"],
-                    "tp1": plan["tp1"],
-                    "tp2": plan["tp2"],
-                    "issued_at": iso_ms(candle[5] + 1 if candle[5] else candle[0]),
-                    "candle_open": iso_ms(candle[0]),
-                    "adx": bar.get("adx"),
-                    "sep": bar.get("sep"),
-                    "strong": bar.get("strong"),
-                }
-                # de-dupe
-                if not any(s.get("signal_id") == sid for s in state.get("signals") or []):
+                issued = iso_ms(candle[5] + 1 if candle[5] else candle[0])
+                candle_open = iso_ms(candle[0])
+                side = "long" if bar["entry"] == 1 else "short"
+                sig = new_live_row(
+                    signal_id=sid,
+                    symbol=coin,
+                    timeframe=tf,
+                    side=side,
+                    entry=plan["entry"],
+                    stop_loss=plan["sl"],
+                    tp1=plan["tp1"],
+                    tp2=plan["tp2"],
+                    issued_at_utc=issued,
+                    candle_open_utc=candle_open,
+                    adx=bar.get("adx"),
+                    atr=bar.get("atr"),
+                    sep=bar.get("sep"),
+                    strong=bar.get("strong"),
+                    status="open",
+                )
+                ckey = candle_key(sig)
+                # de-dupe by automation id and by historical coin+tf+candle
+                known = known_signal(state.get("signals") or [], sid, ckey)
+                if not known:
                     state.setdefault("signals", []).append(sig)
                     new_signals.append(sig)
                 already = any(p["coin"] == coin for p in state["open_positions"])
-                if not already:
+                if not known and not already:
                     size, risk_usd = size_for_risk(float(state["equity"]), plan["entry"], plan["sl"], FEE)
                     if size > 0:
                         entry_fee = FEE * plan["entry"] * size

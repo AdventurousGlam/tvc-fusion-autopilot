@@ -9,8 +9,11 @@ on:
     - cron: "5 */4 * * *"
   workflow_dispatch:
 
+# Osobna grupa: 10-minutowy autopilot (tvc-fusion) nie może anulować tego
+# 4-godzinnego cyklu. Zapis gista i tak jest bezpieczny: pull-keep bierze
+# cudze pliki z tipu i nakłada z powrotem tylko paper_trader_* / northstar_*.
 concurrency:
-  group: tvc-fusion
+  group: tvc-paper-northstar
   cancel-in-progress: false
   queue: max
 
@@ -55,7 +58,19 @@ jobs:
 
       - name: Zapisz stan do prywatnego gista
         if: success()
-        run: python3 tvc_state.py push --state-dir "$RUNNER_TEMP/tvc_state" --logs-dir "$TVC_LOG_DIR"
+        run: |
+          set -euo pipefail
+          # Autopilot mógł zapisać paper_trades.db w trakcie cyklu. Bierzemy
+          # jego pliki z tipu i zostawiamy tylko świeży stan Paper/Northstar.
+          for i in 1 2 3 4 5; do
+            python3 tvc_state.py pull-keep --state-dir "$RUNNER_TEMP/tvc_state" --keep bots
+            if python3 tvc_state.py push --state-dir "$RUNNER_TEMP/tvc_state" --logs-dir "$TVC_LOG_DIR"; then
+              exit 0
+            fi
+            echo "Zapis gista nie wszedł (próba $i) — odświeżam tip i ponawiam."
+            sleep $((i * 3))
+          done
+          exit 1
 
       - name: Dziennik terminala bots_journal.json (merge-safe)
         if: success()

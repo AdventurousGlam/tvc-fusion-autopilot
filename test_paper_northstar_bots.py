@@ -2,6 +2,7 @@
 """Offline tests: Paper Trader, Northstar book, shadow ledger, merge-safe journal."""
 from __future__ import annotations
 
+import csv
 import json
 import os
 import sys
@@ -20,7 +21,8 @@ from bots.paper_trader import default_state as pt_default
 from bots.paper_trader import manage_own_candle, maybe_enter, run_paper_trader
 from bots.run_cycle import run as run_cycle
 from bots.shadow import ingest_signals, manage_shadow
-from bots.state_io import save_books
+from bots.signal_csv import LIVE_SIGNAL_FIELDS, load_signal_csv
+from bots.state_io import load_northstar, save_books
 
 FAILS: list[str] = []
 
@@ -297,6 +299,203 @@ def test_dry_run_cycle():
     ok("dry-run cyklu offline + merge + schema")
 
 
+def _synthetic_live_row(**overrides):
+    row = {k: "" for k in LIVE_SIGNAL_FIELDS}
+    row.update({
+        "signal_id": "northstar-live-AAA-4h-20260101T000000Z",
+        "source": "northstar",
+        "symbol": "AAA",
+        "venue": "Hyperliquid perpetual (synthetic fixture)",
+        "side": "long",
+        "timeframe": "4h",
+        "issued_at_utc": "2026-01-01T04:05:00Z",
+        "entry": "100.5",
+        "entry_rule": "synthetic, with comma",
+        "stop_loss": "95.25",
+        "take_profit": "tp1=110; tp2=120",
+        "tp1": "110",
+        "tp2": "120",
+        "size_rule": "unit notional (1.0); half off at TP1",
+        "assumed_fee_per_side": "0.055%",
+        "fee_round_trip_pct": "0.11",
+        "slippage_modelled": "none",
+        "status": "closed",
+        "tp1_hit": "true",
+        "qty_remaining": "0",
+        "closed_at_utc": "2026-01-01T12:00:00Z",
+        "exit_price": "110",
+        "exit_reason": "tp1",
+        "pnl_pct_net": "1.23",
+        "r_multiple": "0.45",
+        "gap_through_stop": "false",
+        "version": "synthetic_fixture_v1",
+        "signal_candle_open_utc": "2026-01-01T00:00:00Z",
+        "adx_at_signal": "30.1",
+        "atr_at_signal": "2.5",
+        "sep_atr_at_signal": "0.22",
+        "strong_at_signal": "true",
+        "initial_risk_frac": "0.052",
+    })
+    row.update(overrides)
+    return row
+
+
+def test_live_signals_roundtrip_preserves_47_columns():
+    tmp = Path(tempfile.mkdtemp(prefix="tvc-ns-csv-"))
+    closed = _synthetic_live_row()
+    opened = _synthetic_live_row(
+        signal_id="northstar-live-BBB-4h-20260102T000000Z",
+        symbol="BBB",
+        side="short",
+        status="open",
+        tp1_hit="false",
+        qty_remaining="1",
+        closed_at_utc="",
+        exit_price="",
+        exit_reason="open",
+        pnl_pct_net="",
+        r_multiple="",
+        signal_candle_open_utc="2026-01-02T00:00:00Z",
+        issued_at_utc="2026-01-02T04:05:00Z",
+        entry="50",
+        stop_loss="55",
+        tp1="45",
+        tp2="40",
+    )
+    preview = _synthetic_live_row(
+        signal_id="northstar-live-CCC-1D-20260103T000000Z-preview",
+        symbol="CCC",
+        timeframe="1D",
+        status="filtered_preview",
+        tp1_hit="false",
+        qty_remaining="",
+        closed_at_utc="",
+        exit_price="",
+        exit_reason="",
+        signal_candle_open_utc="2026-01-03T00:00:00Z",
+    )
+    path = tmp / "northstar_live_signals.csv"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=LIVE_SIGNAL_FIELDS)
+        w.writeheader()
+        for row in (closed, opened, preview):
+            w.writerow(row)
+    paper = pt_default()
+    loaded = load_northstar(tmp)
+    if len(loaded.get("signals") or []) != 3:
+        fail(f"load zgubił wiersze historii: {len(loaded.get('signals') or [])}")
+        return
+    save_books(paper, loaded, [], tmp)
+    header, saved = load_signal_csv(path)
+    if header[:47] != LIVE_SIGNAL_FIELDS:
+        fail(f"zapis zmienił schemat kolumn: {header}")
+        return
+    if len(header) != 47:
+        fail(f"oczekiwano 47 kolumn, jest {len(header)}")
+        return
+    if len(saved) != 3:
+        fail(f"round-trip zgubił wiersze: {len(saved)}")
+        return
+    for original, got in zip((closed, opened, preview), saved):
+        for col in LIVE_SIGNAL_FIELDS:
+            if str(got.get(col, "")) != str(original.get(col, "")):
+                fail(f"kolumna {col} nie przetrwała round-trip")
+                return
+    if not any(p.get("signal_id") == opened["signal_id"] for p in loaded.get("open_positions") or []):
+        fail("otwarty wiersz 47-kolumnowy nie wszedł do open_positions")
+        return
+    if not any(t.get("signal_id") == closed["signal_id"] for t in loaded.get("closed_trades") or []):
+        fail("zamknięty wiersz 47-kolumnowy nie wszedł do closed_trades")
+        return
+    view = view_from_books(paper, loaded)
+    validate_schema(view)
+    if not any(p.get("trade_id") == opened["signal_id"] for p in view["open_positions"]):
+        fail("journal nie wyeksportował otwartego sygnału z CSV")
+        return
+    if not any(t.get("trade_id") == closed["signal_id"] for t in view["closed_trades"]):
+        fail("journal nie wyeksportował zamkniętego sygnału z CSV")
+        return
+    ok("northstar_live_signals.csv: round-trip 47 kolumn + journal")
+
+
+def test_short_schema_and_dedupe():
+    tmp = Path(tempfile.mkdtemp(prefix="tvc-ns-short-"))
+    short = {
+        "signal_id": "NS-20260101-AAA-4H",
+        "coin": "AAA",
+        "tf": "4h",
+        "side": "long",
+        "entry": "100",
+        "sl": "95",
+        "tp1": "110",
+        "tp2": "120",
+        "issued_at": "2026-01-01T04:00:00Z",
+        "candle_open": "2026-01-01T00:00:00Z",
+        "strong": "true",
+    }
+    path = tmp / "northstar_live_signals.csv"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(short))
+        w.writeheader()
+        w.writerow(short)
+    loaded = load_northstar(tmp)
+    row = (loaded.get("signals") or [None])[0]
+    if not row or row.get("symbol") != "AAA" or row.get("stop_loss") != "95":
+        fail(f"krótki schemat nie zmapował aliasów: {row}")
+        return
+    # Historical 47-col candle must block a new automation id for the same bar.
+    hist = _synthetic_live_row(
+        signal_id="northstar-live-AAA-4h-20260101T000000Z",
+        symbol="AAA",
+        status="filtered_preview",
+        signal_candle_open_utc="2026-01-01T00:00:00Z",
+    )
+    loaded["signals"] = [hist]
+    loaded["open_positions"] = []
+    loaded["last_bar"] = {}
+    loaded["last_cycle"] = None
+    candles = synth_trend(420, start=100, step_px=0.15)
+    # Force last candle open time to the historical candle so a fresh entry
+    # would collide if the engine fires; even if it does not, known_signal
+    # is checked directly below.
+    from bots.signal_csv import candle_key, known_signal, new_live_row
+    dup = new_live_row(
+        signal_id="NS-20260101-AAA-4H",
+        symbol="AAA",
+        timeframe="4h",
+        side="long",
+        entry=100,
+        stop_loss=95,
+        tp1=110,
+        tp2=120,
+        issued_at_utc="2026-01-01T04:00:00Z",
+        candle_open_utc="2026-01-01T00:00:00Z",
+    )
+    if not known_signal([hist], dup["signal_id"], candle_key(dup)):
+        fail("dedupe nie złapał historycznej świecy przy nowym NS- id")
+        return
+    save_books(pt_default(), loaded, [], tmp)
+    header, saved = load_signal_csv(path)
+    if header[:47] != LIVE_SIGNAL_FIELDS or len(saved) != 1:
+        fail("zapis krótkiego/historycznego wiersza nie utrzymał 47 kolumn")
+        return
+    if saved[0].get("signal_id") != hist["signal_id"] or saved[0].get("entry_rule") != hist["entry_rule"]:
+        fail("zapis nadpisał historyczny wiersz")
+        return
+    yml = (ROOT / ".github/workflows/paper-northstar-bots.yml").read_text(encoding="utf-8")
+    auto = (ROOT / ".github/workflows/tvc-autopilot.yml").read_text(encoding="utf-8")
+    if "group: tvc-paper-northstar" not in yml or "cancel-in-progress: false" not in yml:
+        fail("paper-northstar-bots.yml nie ma własnej grupy concurrency")
+        return
+    if "group: tvc-fusion" in yml:
+        fail("paper-northstar-bots.yml nadal dzieli grupę tvc-fusion")
+        return
+    if "group: tvc-fusion" not in auto:
+        fail("autopilot zgubił grupę tvc-fusion")
+        return
+    ok("krótki schemat + dedupe świecy + zapis bez utraty kolumn")
+
+
 def test_gist_pull_failure_does_not_write():
     # Kontrakt workflow: pull pada -> cykl się nie uruchamia. Tu pilnujemy,
     # że run_cycle bez świec nie nadpisuje istniejącego stanu pustką.
@@ -328,6 +527,8 @@ def main():
     test_enrich_mtm_and_freshness()
     test_dry_run_cycle()
     test_gist_pull_failure_does_not_write()
+    test_live_signals_roundtrip_preserves_47_columns()
+    test_short_schema_and_dedupe()
     if FAILS:
         print(f"\n{len(FAILS)} FAIL")
         sys.exit(1)
